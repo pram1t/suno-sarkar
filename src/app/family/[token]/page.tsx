@@ -3,6 +3,7 @@ import { use, useEffect, useState } from "react";
 import type { Snapshot } from "@/lib/engine/types";
 import { EligibilityCard, FormMirror } from "@/components/ui";
 import { Aurora } from "@/components/fx";
+import { LogoMark } from "@/components/Logo";
 
 /** Family-assisted mode: a literate relative watches the Form Mirror live, without taking the phone. */
 export default function FamilyPage({ params }: { params: Promise<{ token: string }> }) {
@@ -24,9 +25,12 @@ export default function FamilyPage({ params }: { params: Promise<{ token: string
       <div className="tricolor h-1.5" />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
         <div className="flex items-center justify-between">
-          <div>
-            <div className="text-2xl font-extrabold">सुनो सरकार — परिवार देख रहा है</div>
-            <div className="text-base text-muted">Family view · read-only · account numbers hidden</div>
+          <div className="flex items-center gap-3">
+            <LogoMark size={44} mode={snap?.phase === "ask" || snap?.phase === "confirm" ? "listening" : "idle"} />
+            <div>
+              <div className="text-2xl font-extrabold">सुनो सरकार — परिवार देख रहा है</div>
+              <div className="text-base text-muted">Family view · read-only · account numbers hidden</div>
+            </div>
           </div>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${live ? "bg-leaf-soft text-leaf" : "bg-line text-muted"}`}>{live ? "● LIVE" : "…"}</span>
         </div>

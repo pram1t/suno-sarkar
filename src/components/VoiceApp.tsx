@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understanding, Waveform, glass, ui, type Mode } from "./ui";
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
 import { LANG_OPTIONS, LangSwitcher } from "./LangSwitcher";
+import { Logo } from "./Logo";
 
 const BARS = 36;
 const YES: Record<Lang, string> = { en: "yes", hi: "हाँ", ta: "ஆம்", od: "ହଁ" };
@@ -399,20 +400,8 @@ export default function VoiceApp() {
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: "spring", stiffness: 200, damping: 22 }}
       >
-        <div className="flex items-center gap-2.5">
-          <motion.span
-            className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-saffron to-saffron-deep text-white shadow-[0_6px_18px_-4px_rgba(242,140,40,0.8)]"
-            animate={{ rotate: mode === "listening" ? [0, -8, 8, 0] : 0 }}
-            transition={{ duration: 0.8, repeat: mode === "listening" ? Infinity : 0 }}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-              <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
-            </svg>
-          </motion.span>
-          <span className="text-2xl font-extrabold tracking-tight">सुनो सरकार</span>
-          <span className="hidden text-base text-muted sm:inline">Suno Sarkar</span>
-        </div>
+        {/* the wave bars in the mark move while listening / speaking */}
+        <Logo mode={mode} size={42} />
         <div className="flex items-center gap-2 text-sm">
           <AnimatePresence>
             {latency !== null && (
