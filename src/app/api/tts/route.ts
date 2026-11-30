@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       if (cache.size > 500) cache.delete(cache.keys().next().value!);
       cache.set(k, wav);
     }
-    return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
+    return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 502 });
   }

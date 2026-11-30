@@ -40,7 +40,7 @@ export async function sarvamStt(audio: Blob, lang: Lang | null): Promise<SttResu
   return { transcript: j.transcript ?? "", lang: LANG_FROM_CODE[j.language_code] ?? null, confidence: conf };
 }
 
-/** Text-to-speech -> WAV bytes. */
+/** Text-to-speech -> MP3 bytes (≈2.3× smaller than WAV, so the voice starts sooner on slow mobile data). */
 export async function sarvamTts(text: string, lang: Lang): Promise<Buffer | null> {
   if (!sarvamEnabled()) return null;
   const res = await fetch(`${BASE}/text-to-speech`, {
@@ -53,6 +53,7 @@ export async function sarvamTts(text: string, lang: Lang): Promise<Buffer | null
       speaker: process.env.SARVAM_TTS_SPEAKER || "priya",
       pace: 0.95,
       speech_sample_rate: 22050,
+      output_audio_codec: "mp3",
     }),
   });
   if (!res.ok) throw new Error(`Sarvam TTS ${res.status}: ${await res.text()}`);

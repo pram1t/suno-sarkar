@@ -333,7 +333,7 @@ export default function VoiceApp() {
         const spoken = say.filter((s) => s.kind === "readback" || s.kind === "done").map((s) => s.text).join(" ") || text;
         const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: spoken.slice(0, 1400), lang }) });
         if (r.ok) {
-          const file = new File([await r.blob()], `${snap.trackingId}.wav`, { type: "audio/wav" });
+          const file = new File([await r.blob()], `${snap.trackingId}.mp3`, { type: "audio/mpeg" });
           if (navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text });
         }
       } catch {
