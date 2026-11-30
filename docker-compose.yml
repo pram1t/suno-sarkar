@@ -1,0 +1,13 @@
+# One command:  docker compose up --build   ->  http://localhost:3000
+# Works with no keys and no .env file. Set SARVAM_API_KEY (in your shell or a .env next to this
+# file) to switch from the browser's built-in voice to Sarvam's Indic speech + auto language detection.
+services:
+  app:
+    build: .
+    image: suno-sarkar:latest
+    ports:
+      - "3000:3000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      STT_CONFIDENCE_THRESHOLD: ${STT_CONFIDENCE_THRESHOLD:-0.85}
+    restart: unless-stopped

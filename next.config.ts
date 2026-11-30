@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  devIndicators: false, // no floating "N" badge in dev — cleaner demo
+  // read at runtime via fs: scheme rules / other-help JSON, and the seeded SQLite DB built in vercel-build
+  outputFileTracingIncludes: {
+    "/**/*": ["./data/schemes/**/*.json", "./prisma/suno.db", "./prisma/schema.prisma"],
+  },
 };
 
 export default nextConfig;

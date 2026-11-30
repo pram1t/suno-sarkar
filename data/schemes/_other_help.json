@@ -1,0 +1,25 @@
+{
+  "_comment": "Curated one-line facts for schemes this app cannot fill yet. The consult agent may point people here, but may not invent anything beyond these lines. VERIFY before a pilot.",
+  "items": [
+    {
+      "name": "Kisan Credit Card (KCC)",
+      "fact": "Low-interest crop and farm-input loans for farmers, given by any bank, cooperative or regional rural bank. Take land records and Aadhaar to the bank branch."
+    },
+    {
+      "name": "Ayushman Bharat (PM-JAY)",
+      "fact": "Free hospital treatment cover up to 5 lakh rupees per family per year for eligible poorer families. Check eligibility and get the card at a CSC centre or an empanelled hospital."
+    },
+    {
+      "name": "PM Awas Yojana",
+      "fact": "Help to build or buy a pucca house for poor families without one. Apply through the gram panchayat in villages or the municipal office in towns."
+    },
+    {
+      "name": "Old-age pension (NSAP)",
+      "fact": "Monthly pension for people aged 60 and above from BPL families. Apply at the block office, municipal office or a CSC centre."
+    },
+    {
+      "name": "PM Jan Dhan bank account",
+      "fact": "Zero-balance savings account at any bank, needed to receive government money directly. Open it at a bank branch or bank mitra with Aadhaar."
+    }
+  ]
+}

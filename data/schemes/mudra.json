@@ -1,0 +1,352 @@
+{
+  "code": "MUDRA",
+  "name": {
+    "hi": "मुद्रा लोन",
+    "ta": "முத்ரா கடன்",
+    "od": "ମୁଦ୍ରା ଋଣ",
+    "en": "MUDRA Loan",
+    "official": "Pradhan Mantri MUDRA Yojana — Loan Application"
+  },
+  "source": "PMMY operational guidelines (mudra.org.in). Categories: Shishu ≤ ₹50,000; Kishor ≤ ₹5 lakh; Tarun ≤ ₹10 lakh; Tarun Plus ≤ ₹20 lakh (for prior Tarun borrowers who repaid). For non-farm income-generating micro enterprises. VERIFY against current circulars before any pilot.",
+  "formTemplateUrl": "builtin:mudra",
+  "keywords": [
+    "mudra",
+    "mudhra",
+    "loan",
+    "lone",
+    "karz",
+    "karza",
+    "karja",
+    "rin",
+    "dukaan",
+    "dukan",
+    "vyapar",
+    "business",
+    "shop",
+    "मुद्रा",
+    "लोन",
+    "लोण",
+    "कर्ज",
+    "क़र्ज़",
+    "कर्जा",
+    "करजा",
+    "ऋण",
+    "दुकान",
+    "व्यापार",
+    "धंधा",
+    "முத்ரா",
+    "முத்திரா",
+    "கடன்",
+    "லோன்",
+    "கடை",
+    "தொழில்",
+    "ମୁଦ୍ରା",
+    "ଋଣ",
+    "ଲୋନ",
+    "ଲୋନ୍",
+    "ଦୋକାନ",
+    "ବ୍ୟବସାୟ"
+  ],
+  "benefit": {
+    "hi": "आपका लोन {category} श्रेणी में आता है।",
+    "ta": "உங்கள் கடன் {category} பிரிவில் வருகிறது.",
+    "od": "ଆପଣଙ୍କ ଋଣ {category} ଶ୍ରେଣୀରେ ଆସୁଛି।",
+    "en": "Your loan falls in the {category} category."
+  },
+  "categories": {
+    "field": "loan_amount",
+    "bands": [
+      {
+        "name": "Shishu",
+        "max": 50000
+      },
+      {
+        "name": "Kishor",
+        "max": 500000
+      },
+      {
+        "name": "Tarun",
+        "max": 1000000
+      },
+      {
+        "name": "Tarun Plus",
+        "max": 2000000
+      }
+    ]
+  },
+  "fields": [
+    "name",
+    "age",
+    "mobile",
+    "address",
+    {
+      "key": "business_type",
+      "formLabel": "Nature of Business / Activity",
+      "fieldType": "text",
+      "aliases": [
+        "kaam",
+        "dhandha",
+        "business",
+        "काम",
+        "धंधा",
+        "व्यापार",
+        "தொழில்",
+        "வேலை",
+        "ବ୍ୟବସାୟ",
+        "କାମ",
+        "work",
+        "job"
+      ],
+      "plainQuestion": {
+        "hi": "आप क्या काम-धंधा करते हैं?",
+        "ta": "நீங்கள் என்ன தொழில் செய்கிறீர்கள்?",
+        "od": "ଆପଣ କି କାମ ବା ବ୍ୟବସାୟ କରନ୍ତି?",
+        "en": "What work or business do you do?"
+      },
+      "spokenLabel": {
+        "hi": "आपका काम",
+        "ta": "உங்கள் தொழில்",
+        "od": "ଆପଣଙ୍କ ବ୍ୟବସାୟ",
+        "en": "Your business"
+      }
+    },
+    {
+      "key": "business_years",
+      "formLabel": "Years in Business",
+      "fieldType": "number",
+      "min": 0,
+      "max": 80,
+      "aliases": [
+        "saal se",
+        "kitne saal",
+        "साल से",
+        "कितने साल",
+        "வருடங்கள்",
+        "ବର୍ଷ ହେଲା",
+        "experience",
+        "how many years"
+      ],
+      "unit": {
+        "hi": "साल",
+        "ta": "வருடம்",
+        "od": "ବର୍ଷ",
+        "en": "years"
+      },
+      "plainQuestion": {
+        "hi": "यह काम कितने साल से कर रहे हैं?",
+        "ta": "இந்தத் தொழிலை எத்தனை வருடங்களாகச் செய்கிறீர்கள்?",
+        "od": "ଏହି ବ୍ୟବସାୟ କେତେ ବର୍ଷ ହେଲା କରୁଛନ୍ତି?",
+        "en": "For how many years have you been doing this work?"
+      },
+      "spokenLabel": {
+        "hi": "काम का अनुभव",
+        "ta": "தொழில் அனுபவம்",
+        "od": "ବ୍ୟବସାୟ ଅଭିଜ୍ଞତା",
+        "en": "Years in business"
+      }
+    },
+    {
+      "key": "annual_turnover",
+      "formLabel": "Annual Turnover (Rs.)",
+      "fieldType": "currency",
+      "aliases": [
+        "vyapar",
+        "bikri",
+        "kamai",
+        "turnover",
+        "बिक्री",
+        "कमाई",
+        "आमदनी",
+        "व्यापार",
+        "வியாபாரம்",
+        "விற்பனை",
+        "ବିକ୍ରି",
+        "ରୋଜଗାର",
+        "sales",
+        "income",
+        "yearly"
+      ],
+      "plainQuestion": {
+        "hi": "पूरे साल में आपकी दुकान से कुल कितनी बिक्री होती है?",
+        "ta": "ஒரு வருடத்தில் உங்கள் மொத்த வியாபாரம் எவ்வளவு?",
+        "od": "ବର୍ଷକରେ ଆପଣଙ୍କ ମୋଟ କେତେ ଟଙ୍କାର ବିକ୍ରି ହୁଏ?",
+        "en": "In a full year, how much does your shop sell in total?"
+      },
+      "spokenLabel": {
+        "hi": "आपका साल का व्यापार",
+        "ta": "உங்கள் வருட வியாபாரம்",
+        "od": "ଆପଣଙ୍କ ବର୍ଷର ବିକ୍ରି",
+        "en": "Your yearly sales"
+      }
+    },
+    {
+      "key": "loan_amount",
+      "formLabel": "Loan Amount Required (Rs.)",
+      "fieldType": "currency",
+      "aliases": [
+        "loan",
+        "kitna loan",
+        "लोन",
+        "कर्ज",
+        "राशि",
+        "கடன் தொகை",
+        "கடன்",
+        "ଋଣ",
+        "ଲୋନ",
+        "loan amount",
+        "amount"
+      ],
+      "plainQuestion": {
+        "hi": "आपको कितने रुपये का लोन चाहिए?",
+        "ta": "உங்களுக்கு எவ்வளவு ரூபாய் கடன் வேண்டும்?",
+        "od": "ଆପଣଙ୍କୁ କେତେ ଟଙ୍କା ଋଣ ଦରକାର?",
+        "en": "How much loan do you need, in rupees?"
+      },
+      "spokenLabel": {
+        "hi": "लोन की रकम",
+        "ta": "கடன் தொகை",
+        "od": "ଋଣ ପରିମାଣ",
+        "en": "Loan amount"
+      }
+    },
+    {
+      "key": "loan_purpose",
+      "formLabel": "Purpose of Loan",
+      "fieldType": "text",
+      "aliases": [
+        "kis kaam",
+        "purpose",
+        "मकसद",
+        "किस काम",
+        "उपयोग",
+        "நோக்கம்",
+        "எதற்கு",
+        "ଉଦ୍ଦେଶ୍ୟ",
+        "use"
+      ],
+      "plainQuestion": {
+        "hi": "लोन के पैसे किस काम में लगाएँगे?",
+        "ta": "கடன் பணத்தை எதற்குப் பயன்படுத்துவீர்கள்?",
+        "od": "ଋଣ ଟଙ୍କା କେଉଁ କାମରେ ଲଗାଇବେ?",
+        "en": "What will you use the loan money for?"
+      },
+      "spokenLabel": {
+        "hi": "लोन का उपयोग",
+        "ta": "கடன் நோக்கம்",
+        "od": "ଋଣର ଉଦ୍ଦେଶ୍ୟ",
+        "en": "Loan purpose"
+      }
+    },
+    {
+      "key": "is_defaulter",
+      "formLabel": "Any Overdue / Defaulted Loan?",
+      "fieldType": "yesno",
+      "aliases": [
+        "bakaya",
+        "purana loan",
+        "बकाया",
+        "पुराना लोन",
+        "நிலுவை",
+        "பழைய கடன்",
+        "ବାକି ଋଣ",
+        "unpaid",
+        "old loan",
+        "default"
+      ],
+      "plainQuestion": {
+        "hi": "क्या आपका कोई पुराना लोन बकाया है, जो चुकाया नहीं?",
+        "ta": "திருப்பிச் செலுத்தாத பழைய கடன் ஏதாவது உள்ளதா?",
+        "od": "ଆପଣଙ୍କର କିଛି ପୁରୁଣା ଋଣ ଶୁଝିବା ବାକି ଅଛି କି?",
+        "en": "Do you have any old loan that is still unpaid?"
+      },
+      "spokenLabel": {
+        "hi": "पुराना बकाया लोन",
+        "ta": "நிலுவையில் உள்ள பழைய கடன்",
+        "od": "ବାକି ପୁରୁଣା ଋଣ",
+        "en": "Unpaid old loan"
+      }
+    },
+    "bank_name",
+    "bank_account"
+  ],
+  "rules": {
+    "all": [
+      {
+        "id": "adult",
+        "field": "age",
+        "op": "gte",
+        "value": 18,
+        "explain": {
+          "hi": "आवेदक की उम्र कम से कम 18 साल होनी चाहिए, आपकी उम्र {value} है",
+          "ta": "விண்ணப்பதாரரின் வயது குறைந்தது 18 இருக்க வேண்டும், உங்கள் வயது {value}",
+          "od": "ଆବେଦକଙ୍କ ବୟସ ଅତି କମରେ 18 ବର୍ଷ ହେବା ଦରକାର, ଆପଣଙ୍କ ବୟସ {value}",
+          "en": "the applicant must be at least 18 years old, and your age is {value}"
+        }
+      },
+      {
+        "id": "non_farm",
+        "field": "business_type",
+        "op": "not_contains_any",
+        "value": [
+          "खेती",
+          "किसानी",
+          "kheti",
+          "farming",
+          "farmer",
+          "agriculture",
+          "விவசாய",
+          "ଚାଷ"
+        ],
+        "suggest": "PM_KISAN",
+        "explain": {
+          "hi": "मुद्रा लोन खेती के लिए नहीं, दुकान या छोटे व्यापार के लिए मिलता है",
+          "ta": "முத்ரா கடன் விவசாயத்திற்கு அல்ல, கடை அல்லது சிறு தொழிலுக்கு மட்டுமே",
+          "od": "ମୁଦ୍ରା ଋଣ ଚାଷ ପାଇଁ ନୁହେଁ, ଦୋକାନ ବା ଛୋଟ ବ୍ୟବସାୟ ପାଇଁ ମିଳେ",
+          "en": "MUDRA loans are for shops and small businesses, not for farming"
+        }
+      },
+      {
+        "id": "loan_ceiling",
+        "field": "loan_amount",
+        "op": "lte",
+        "value": 2000000,
+        "explain": {
+          "hi": "मुद्रा लोन ज़्यादा से ज़्यादा 20 लाख रुपये तक मिलता है, आपने {value} माँगा है",
+          "ta": "முத்ரா கடன் அதிகபட்சம் 20 லட்சம் ரூபாய் வரை மட்டுமே, நீங்கள் {value} கேட்டுள்ளீர்கள்",
+          "od": "ମୁଦ୍ରା ଋଣ ସର୍ବାଧିକ 20 ଲକ୍ଷ ଟଙ୍କା ପର୍ଯ୍ୟନ୍ତ ମିଳେ, ଆପଣ {value} ମାଗିଛନ୍ତି",
+          "en": "MUDRA loans go up to 20 lakh rupees at most, and you asked for {value}"
+        }
+      },
+      {
+        "id": "loan_positive",
+        "field": "loan_amount",
+        "op": "gte",
+        "value": 1000,
+        "explain": {
+          "hi": "लोन की रकम कम से कम एक हज़ार रुपये होनी चाहिए",
+          "ta": "கடன் தொகை குறைந்தது ஆயிரம் ரூபாய் இருக்க வேண்டும்",
+          "od": "ଋଣ ପରିମାଣ ଅତି କମରେ ଏକ ହଜାର ଟଙ୍କା ହେବା ଦରକାର",
+          "en": "the loan amount must be at least one thousand rupees"
+        }
+      },
+      {
+        "id": "no_default",
+        "field": "is_defaulter",
+        "op": "eq",
+        "value": "no",
+        "explain": {
+          "hi": "किसी बैंक का पुराना लोन बकाया होने पर नया मुद्रा लोन नहीं मिलता। पहले वह चुकाना होगा",
+          "ta": "ஏதாவது வங்கியில் பழைய கடன் நிலுவையில் இருந்தால் புதிய முத்ரா கடன் கிடைக்காது",
+          "od": "କୌଣସି ବ୍ୟାଙ୍କର ପୁରୁଣା ଋଣ ବାକି ଥିଲେ ନୂଆ ମୁଦ୍ରା ଋଣ ମିଳେ ନାହିଁ",
+          "en": "a new MUDRA loan is not given while an old bank loan is unpaid. That must be repaid first"
+        }
+      }
+    ]
+  },
+  "summary": {
+    "en": "Loans up to 20 lakh rupees for small shops and businesses, without collateral.",
+    "hi": "दुकान या छोटे धंधे के लिए बिना गारंटी 20 लाख रुपये तक का लोन।",
+    "ta": "சிறு கடை, தொழிலுக்கு அடமானம் இல்லாமல் 20 லட்சம் ரூபாய் வரை கடன்.",
+    "od": "ଦୋକାନ ବା ଛୋଟ ବ୍ୟବସାୟ ପାଇଁ ବିନା ଜାମିନରେ 20 ଲକ୍ଷ ଟଙ୍କା ପର୍ଯ୍ୟନ୍ତ ଋଣ।"
+  }
+}

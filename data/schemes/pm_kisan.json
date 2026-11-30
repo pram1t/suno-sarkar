@@ -1,0 +1,220 @@
+{
+  "code": "PM_KISAN",
+  "name": {
+    "hi": "पीएम-किसान सम्मान निधि",
+    "ta": "பிஎம்-கிசான் உதவித் தொகை",
+    "od": "ପିଏମ-କିସାନ ସମ୍ମାନ ନିଧି",
+    "en": "PM-KISAN",
+    "official": "PM-KISAN Samman Nidhi — Farmer Registration"
+  },
+  "source": "PM-KISAN operational guidelines (pmkisan.gov.in): ₹6,000/year in three instalments to landholding farmer families; exclusions include income-tax payers and serving/retired government employees (except MTS/Group D). VERIFY against current guidelines before any pilot.",
+  "formTemplateUrl": "builtin:pm_kisan",
+  "keywords": [
+    "kisan",
+    "kisaan",
+    "kheti",
+    "samman nidhi",
+    "farmer",
+    "chhe hazaar",
+    "किसान",
+    "खेती",
+    "किसानी",
+    "सम्मान निधि",
+    "छह हज़ार",
+    "கிசான்",
+    "விவசாய",
+    "விவசாயி",
+    "କିସାନ",
+    "ଚାଷ",
+    "ଚାଷୀ"
+  ],
+  "benefit": {
+    "hi": "आपको हर साल छह हज़ार रुपये, तीन किस्तों में मिल सकते हैं।",
+    "ta": "உங்களுக்கு ஆண்டுக்கு ஆறாயிரம் ரூபாய் மூன்று தவணைகளில் கிடைக்கலாம்.",
+    "od": "ଆପଣ ବର୍ଷକୁ ଛଅ ହଜାର ଟଙ୍କା ତିନି କିସ୍ତିରେ ପାଇପାରିବେ।",
+    "en": "You can get six thousand rupees a year, in three instalments."
+  },
+  "fields": [
+    "name",
+    {
+      "key": "owns_land",
+      "formLabel": "Cultivable Land Registered in Applicant's Name?",
+      "fieldType": "yesno",
+      "aliases": [
+        "zameen",
+        "jameen",
+        "land",
+        "ज़मीन",
+        "जमीन",
+        "खेत",
+        "நிலம்",
+        "ଜମି",
+        "farmland"
+      ],
+      "plainQuestion": {
+        "hi": "क्या आपके नाम पर खेती की ज़मीन है?",
+        "ta": "உங்கள் பெயரில் விவசாய நிலம் உள்ளதா?",
+        "od": "ଆପଣଙ୍କ ନାମରେ ଚାଷ ଜମି ଅଛି କି?",
+        "en": "Is there farmland registered in your name?"
+      },
+      "spokenLabel": {
+        "hi": "आपके नाम पर ज़मीन",
+        "ta": "உங்கள் பெயரில் நிலம்",
+        "od": "ଆପଣଙ୍କ ନାମରେ ଜମି",
+        "en": "Land in your name"
+      }
+    },
+    {
+      "key": "land_area",
+      "formLabel": "Total Land Holding (acres)",
+      "fieldType": "number",
+      "min": 0,
+      "max": 500,
+      "aliases": [
+        "ekad",
+        "acre",
+        "bigha",
+        "एकड़",
+        "बीघा",
+        "ஏக்கர்",
+        "ଏକର",
+        "acres"
+      ],
+      "unit": {
+        "hi": "एकड़",
+        "ta": "ஏக்கர்",
+        "od": "ଏକର",
+        "en": "acres"
+      },
+      "plainQuestion": {
+        "hi": "कुल कितने एकड़ ज़मीन है?",
+        "ta": "மொத்தம் எத்தனை ஏக்கர் நிலம் உள்ளது?",
+        "od": "ମୋଟ କେତେ ଏକର ଜମି ଅଛି?",
+        "en": "How many acres of land in total?"
+      },
+      "spokenLabel": {
+        "hi": "कुल ज़मीन",
+        "ta": "மொத்த நிலம்",
+        "od": "ମୋଟ ଜମି",
+        "en": "Total land"
+      }
+    },
+    {
+      "key": "income_tax",
+      "formLabel": "Any Family Member an Income-Tax Payer?",
+      "fieldType": "yesno",
+      "aliases": [
+        "tax",
+        "income tax",
+        "टैक्स",
+        "इनकम टैक्स",
+        "வரி",
+        "ଟିକସ"
+      ],
+      "plainQuestion": {
+        "hi": "क्या आपके परिवार में कोई इनकम टैक्स भरता है?",
+        "ta": "உங்கள் குடும்பத்தில் யாராவது வருமான வரி செலுத்துகிறார்களா?",
+        "od": "ଆପଣଙ୍କ ପରିବାରରେ କେହି ଆୟକର ଦିଅନ୍ତି କି?",
+        "en": "Does anyone in your family pay income tax?"
+      },
+      "spokenLabel": {
+        "hi": "परिवार में इनकम टैक्स",
+        "ta": "குடும்பத்தில் வருமான வரி",
+        "od": "ପରିବାରରେ ଆୟକର",
+        "en": "Income tax in family"
+      }
+    },
+    {
+      "key": "govt_employee",
+      "formLabel": "Any Family Member a Government Employee / Pensioner?",
+      "fieldType": "yesno",
+      "aliases": [
+        "sarkari naukri",
+        "सरकारी नौकरी",
+        "सरकारी",
+        "அரசு வேலை",
+        "ସରକାରୀ ଚାକିରି",
+        "government",
+        "govt job"
+      ],
+      "plainQuestion": {
+        "hi": "क्या परिवार में किसी की सरकारी नौकरी या सरकारी पेंशन है?",
+        "ta": "குடும்பத்தில் யாருக்காவது அரசு வேலை அல்லது அரசு ஓய்வூதியம் உள்ளதா?",
+        "od": "ପରିବାରରେ କାହାର ସରକାରୀ ଚାକିରି ବା ସରକାରୀ ପେନସନ ଅଛି କି?",
+        "en": "Does anyone in your family have a government job or a government pension?"
+      },
+      "spokenLabel": {
+        "hi": "परिवार में सरकारी नौकरी",
+        "ta": "குடும்பத்தில் அரசு வேலை",
+        "od": "ପରିବାରରେ ସରକାରୀ ଚାକିରି",
+        "en": "Government job in family"
+      }
+    },
+    "guardian_name",
+    "age",
+    "mobile",
+    "address",
+    "aadhaar",
+    "bank_name",
+    "bank_account"
+  ],
+  "rules": {
+    "all": [
+      {
+        "id": "landholder",
+        "field": "owns_land",
+        "op": "eq",
+        "value": "yes",
+        "suggest": "MUDRA",
+        "explain": {
+          "hi": "पीएम-किसान सिर्फ़ उन परिवारों के लिए है जिनके नाम पर खेती की ज़मीन दर्ज है",
+          "ta": "பிஎம்-கிசான் உதவி பெயரில் விவசாய நிலம் பதிவு செய்யப்பட்ட குடும்பங்களுக்கு மட்டுமே",
+          "od": "ପିଏମ-କିସାନ କେବଳ ସେହି ପରିବାର ପାଇଁ ଯାହାଙ୍କ ନାମରେ ଚାଷ ଜମି ପଞ୍ଜିକୃତ ଅଛି",
+          "en": "PM-KISAN is only for families with farmland registered in their name"
+        }
+      },
+      {
+        "id": "not_taxpayer",
+        "field": "income_tax",
+        "op": "eq",
+        "value": "no",
+        "explain": {
+          "hi": "जिस परिवार में कोई इनकम टैक्स भरता है, वह पीएम-किसान के लिए योग्य नहीं है",
+          "ta": "வருமான வரி செலுத்தும் குடும்பங்கள் பிஎம்-கிசான் பெறத் தகுதியில்லை",
+          "od": "ଯେଉଁ ପରିବାରରେ କେହି ଆୟକର ଦିଅନ୍ତି, ସେମାନେ ପିଏମ-କିସାନ ପାଇଁ ଯୋଗ୍ୟ ନୁହଁନ୍ତି",
+          "en": "families where someone pays income tax are not eligible for PM-KISAN"
+        }
+      },
+      {
+        "id": "not_govt",
+        "field": "govt_employee",
+        "op": "eq",
+        "value": "no",
+        "explain": {
+          "hi": "सरकारी नौकरी या सरकारी पेंशन वाले परिवार पीएम-किसान के लिए योग्य नहीं हैं",
+          "ta": "அரசு வேலை அல்லது அரசு ஓய்வூதியம் உள்ள குடும்பங்கள் தகுதியில்லை",
+          "od": "ସରକାରୀ ଚାକିରି ବା ସରକାରୀ ପେନସନ ଥିବା ପରିବାର ଯୋଗ୍ୟ ନୁହଁନ୍ତି",
+          "en": "families with a government job or government pension are not eligible for PM-KISAN"
+        }
+      },
+      {
+        "id": "adult",
+        "field": "age",
+        "op": "gte",
+        "value": 18,
+        "explain": {
+          "hi": "आवेदक की उम्र कम से कम 18 साल होनी चाहिए, आपकी उम्र {value} है",
+          "ta": "விண்ணப்பதாரரின் வயது குறைந்தது 18 இருக்க வேண்டும், உங்கள் வயது {value}",
+          "od": "ଆବେଦକଙ୍କ ବୟସ ଅତି କମରେ 18 ବର୍ଷ ହେବା ଦରକାର, ଆପଣଙ୍କ ବୟସ {value}",
+          "en": "the applicant must be at least 18 years old, and your age is {value}"
+        }
+      }
+    ]
+  },
+  "summary": {
+    "en": "6,000 rupees a year in three instalments for farmer families with land in their name.",
+    "hi": "जिन किसान परिवारों के नाम पर ज़मीन है, उन्हें साल में 6,000 रुपये, तीन किस्तों में।",
+    "ta": "பெயரில் நிலம் உள்ள விவசாயக் குடும்பங்களுக்கு ஆண்டுக்கு 6,000 ரூபாய், மூன்று தவணைகளில்.",
+    "od": "ନିଜ ନାମରେ ଜମି ଥିବା ଚାଷୀ ପରିବାରକୁ ବର୍ଷକୁ 6,000 ଟଙ୍କା, ତିନି କିସ୍ତିରେ।"
+  }
+}

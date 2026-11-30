@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A verified government scheme. rulesJson is the ONLY source of truth for eligibility.
+model Scheme {
+  id              String    @id @default(cuid())
+  code            String    @unique // MUDRA | PM_KISAN | WIDOW_PENSION
+  name            Json // { hi, ta, od, en }
+  keywords        Json // intent keywords per language (string[])
+  rulesJson       Json
+  formTemplateUrl String
+  requiredFields  Json // ordered field keys (string[])
+  fields          Field[]
+  sessions        Session[]
+}
+
+/// One question in a scheme's interview. plainQuestion is per language, never the official label.
+model Field {
+  id            String  @id @default(cuid())
+  schemeId      String
+  scheme        Scheme  @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  key           String // shared across schemes (name, mobile, bank_account...) so values can be reused
+  order         Int
+  formLabel     String // official form label, printed on the PDF only
+  plainQuestion Json // { hi, ta, od }
+  spokenLabel   Json // { hi, ta, od } short name used in read-back ("saal ka vyapaar")
+  fieldType     String // text | number | currency | yesno | digits | enum | year
+  options       Json? // for enum: [{ value, words: string[], label: {hi,ta,od}, pdf }]
+  config        Json? // { min, max, unit: {hi,ta,od} }
+  aliases       Json // string[]: words a user may say to point at this field during edits
+  sensitive     Boolean @default(false)
+  shared        Boolean @default(false)
+  minDigits     Int?
+  maxDigits     Int?
+  turns         Turn[]
+
+  @@unique([schemeId, key])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  deviceId   String
+  schemeId   String?
+  scheme     Scheme?   @relation(fields: [schemeId], references: [id])
+  lang       String    @default("hi")
+  status     String    @default("active") // active | done | handoff
+  state      Json // engine state machine snapshot
+  trackingId String?   @unique
+  shareToken String    @unique
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  turns      Turn[]
+
+  @@index([deviceId, updatedAt])
+}
+
+/// Every exchange. Only confirmed turns feed form generation.
+model Turn {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  agentSaid     String
+  userSaid      String?
+  sttConfidence Float?
+  fieldId       String?
+  field         Field?   @relation(fields: [fieldId], references: [id])
+  fieldKey      String?
+  value         String?
+  confirmed     Boolean  @default(false)
+  corrected     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([sessionId, createdAt])
+}

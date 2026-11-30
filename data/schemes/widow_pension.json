@@ -1,0 +1,164 @@
+{
+  "code": "WIDOW_PENSION",
+  "name": {
+    "hi": "विधवा पेंशन",
+    "ta": "விதவை ஓய்வூதியம்",
+    "od": "ବିଧବା ଭତ୍ତା",
+    "en": "Widow Pension",
+    "official": "Indira Gandhi National Widow Pension Scheme (NSAP) — Application"
+  },
+  "source": "NSAP / IGNWPS guidelines (nsap.nic.in): widows aged 40–79 from BPL households; central assistance ₹300/month, states add a top-up. VERIFY against current guidelines and your state's rules before any pilot.",
+  "formTemplateUrl": "builtin:widow_pension",
+  "keywords": [
+    "pension",
+    "penshan",
+    "vidhwa",
+    "vidhava",
+    "widow",
+    "bewa",
+    "पेंशन",
+    "पेन्शन",
+    "विधवा",
+    "बेवा",
+    "ஓய்வூதியம்",
+    "பென்ஷன்",
+    "விதவை",
+    "ପେନସନ",
+    "ଭତ୍ତା",
+    "ବିଧବା"
+  ],
+  "benefit": {
+    "hi": "केंद्र सरकार से हर महीने तीन सौ रुपये, और आपका राज्य इसमें अलग से जोड़ता है।",
+    "ta": "மத்திய அரசிடமிருந்து மாதம் முந்நூறு ரூபாய், உங்கள் மாநிலம் கூடுதலாகச் சேர்க்கும்.",
+    "od": "କେନ୍ଦ୍ର ସରକାରଙ୍କ ଠାରୁ ମାସକୁ ତିନି ଶହ ଟଙ୍କା, ଆପଣଙ୍କ ରାଜ୍ୟ ଅଲଗା ଯୋଡ଼େ।",
+    "en": "Three hundred rupees a month from the central government, and your state adds more."
+  },
+  "fields": [
+    "name",
+    "gender",
+    {
+      "key": "is_widow",
+      "formLabel": "Marital Status: Widow",
+      "fieldType": "yesno",
+      "aliases": [
+        "vidhwa",
+        "pati",
+        "विधवा",
+        "देहांत",
+        "விதவை",
+        "ବିଧବା",
+        "widow"
+      ],
+      "plainQuestion": {
+        "hi": "क्या आपके पति का देहांत हो चुका है?",
+        "ta": "உங்கள் கணவர் இறந்துவிட்டாரா?",
+        "od": "ଆପଣଙ୍କ ସ୍ୱାମୀଙ୍କ ଦେହାନ୍ତ ହୋଇସାରିଛି କି?",
+        "en": "Has your husband passed away?"
+      },
+      "spokenLabel": {
+        "hi": "पति का देहांत",
+        "ta": "கணவர் இறப்பு",
+        "od": "ସ୍ୱାମୀଙ୍କ ଦେହାନ୍ତ",
+        "en": "Husband passed away"
+      }
+    },
+    "husband_name",
+    "age",
+    {
+      "key": "bpl_card",
+      "formLabel": "Household holds BPL Card?",
+      "fieldType": "yesno",
+      "aliases": [
+        "bpl",
+        "garibi rekha",
+        "बीपीएल",
+        "गरीबी रेखा",
+        "राशन कार्ड",
+        "வறுமைக் கோடு",
+        "ବିପିଏଲ",
+        "poverty"
+      ],
+      "plainQuestion": {
+        "hi": "क्या आपके परिवार के पास बीपीएल कार्ड है — गरीबी रेखा वाला?",
+        "ta": "உங்கள் குடும்பத்திடம் பிபிஎல் — வறுமைக் கோட்டுக்குக் கீழ் — அட்டை உள்ளதா?",
+        "od": "ଆପଣଙ୍କ ପରିବାରର ବିପିଏଲ — ଗରିବୀ ରେଖା — କାର୍ଡ ଅଛି କି?",
+        "en": "Does your family have a BPL card, below the poverty line?"
+      },
+      "spokenLabel": {
+        "hi": "बीपीएल कार्ड",
+        "ta": "பிபிஎல் அட்டை",
+        "od": "ବିପିଏଲ କାର୍ଡ",
+        "en": "BPL card"
+      }
+    },
+    "mobile",
+    "address",
+    "bank_name",
+    "bank_account"
+  ],
+  "rules": {
+    "all": [
+      {
+        "id": "female",
+        "field": "gender",
+        "op": "eq",
+        "value": "female",
+        "suggest": "MUDRA",
+        "explain": {
+          "hi": "विधवा पेंशन सिर्फ़ महिलाओं के लिए है",
+          "ta": "விதவை ஓய்வூதியம் பெண்களுக்கு மட்டுமே",
+          "od": "ବିଧବା ଭତ୍ତା କେବଳ ମହିଳାଙ୍କ ପାଇଁ",
+          "en": "the widow pension is only for women"
+        }
+      },
+      {
+        "id": "widowed",
+        "field": "is_widow",
+        "op": "eq",
+        "value": "yes",
+        "suggest": "MUDRA",
+        "explain": {
+          "hi": "यह पेंशन उन महिलाओं के लिए है जिनके पति का देहांत हो चुका है",
+          "ta": "இந்த ஓய்வூதியம் கணவரை இழந்த பெண்களுக்கு மட்டுமே",
+          "od": "ଏହି ଭତ୍ତା ସେହି ମହିଳାଙ୍କ ପାଇଁ ଯାହାଙ୍କ ସ୍ୱାମୀଙ୍କ ଦେହାନ୍ତ ହୋଇଛି",
+          "en": "this pension is for women whose husband has passed away"
+        }
+      },
+      {
+        "id": "age_band",
+        "field": "age",
+        "op": "between",
+        "value": [
+          40,
+          79
+        ],
+        "suggest": "MUDRA",
+        "explain": {
+          "hi": "इस पेंशन के लिए उम्र 40 से 79 साल के बीच होनी चाहिए, आपकी उम्र {value} है",
+          "ta": "இந்த ஓய்வூதியத்திற்கு வயது 40 முதல் 79 வரை இருக்க வேண்டும், உங்கள் வயது {value}",
+          "od": "ଏହି ଭତ୍ତା ପାଇଁ ବୟସ 40 ରୁ 79 ମଧ୍ୟରେ ହେବା ଦରକାର, ଆପଣଙ୍କ ବୟସ {value}",
+          "en": "for this pension the age must be between 40 and 79, and your age is {value}"
+        }
+      },
+      {
+        "id": "bpl",
+        "field": "bpl_card",
+        "op": "eq",
+        "value": "yes",
+        "suggest": "MUDRA",
+        "explain": {
+          "hi": "इस पेंशन के लिए परिवार का बीपीएल कार्ड होना ज़रूरी है",
+          "ta": "இந்த ஓய்வூதியத்திற்கு குடும்பத்திடம் பிபிஎல் அட்டை இருக்க வேண்டும்",
+          "od": "ଏହି ଭତ୍ତା ପାଇଁ ପରିବାରର ବିପିଏଲ କାର୍ଡ ଥିବା ଜରୁରୀ",
+          "en": "this pension needs a BPL card for the family"
+        }
+      }
+    ]
+  },
+  "summary": {
+    "en": "A monthly pension for widows aged 40 to 79 from BPL families.",
+    "hi": "बीपीएल परिवार की 40 से 79 साल की विधवा महिलाओं को हर महीने पेंशन।",
+    "ta": "பிபிஎல் குடும்பங்களைச் சேர்ந்த 40 முதல் 79 வயது விதவைகளுக்கு மாதாந்திர ஓய்வூதியம்.",
+    "od": "ବିପିଏଲ ପରିବାରର 40 ରୁ 79 ବର୍ଷର ବିଧବା ମହିଳାଙ୍କୁ ମାସିକ ଭତ୍ତା।"
+  }
+}

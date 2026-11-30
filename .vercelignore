@@ -1,0 +1,8 @@
+.env
+.env.local
+node_modules
+.next
+*.pdf
+tsconfig.tsbuildinfo
+prisma/*.db
+prisma/*.db-journal
