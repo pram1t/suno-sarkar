@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleTurn } from "@/lib/engine/orchestrator";
 import { LANGS, type Lang } from "@/lib/engine/i18n";
+import { exportCarry, restoreCarry } from "@/lib/carry";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   const started = Date.now();
   try {
+    // serverless: this instance may not have the session (or has an older copy) — restore it from the client's carry
+    if (body.carry) await restoreCarry(body.carry, id).catch((e) => console.error("carry restore failed", e));
     const result = await handleTurn(id, {
       text: String(body.text ?? "").slice(0, 500),
       confidence: typeof body.confidence === "number" ? body.confidence : null,
@@ -26,7 +29,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       editKey: typeof body.editKey === "string" ? body.editKey.slice(0, 64) : undefined,
       setLang: asLang(body.setLang) ?? undefined,
     });
-    return NextResponse.json(result, { headers: { "server-timing": `engine;dur=${Date.now() - started}` } });
+    const carry = await exportCarry(result.sessionId);
+    return NextResponse.json({ ...result, carry }, { headers: { "server-timing": `engine;dur=${Date.now() - started}` } });
   } catch (e) {
     // session row missing (e.g. a fresh serverless instance with its own temp DB): tell the client to
     // start a new session and replay the utterance, instead of a 500 that leaves the UI stuck

@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FieldView, Snapshot } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
 import { CountUp, DrawCheck, Press } from "./fx";
@@ -441,9 +441,28 @@ export function Readback({ snap, playing, onReplay, onEdit }: { snap: Snapshot; 
 
 // ------------------------------------------------------------------ Done
 
-export function DoneScreen({ snap, onShare, onFamily }: { snap: Snapshot; onShare: () => void; onFamily: () => void }) {
+export function DoneScreen({ snap, carry, onShare, onFamily }: { snap: Snapshot; carry?: string | null; onShare: () => void; onFamily: () => void }) {
   const lang = snap.lang;
-  const pdf = `/api/session/${snap.sessionId}/pdf`;
+  const direct = `/api/session/${snap.sessionId}/pdf`;
+  // fetch with the session carry, so it works on whichever server instance answers
+  const [pdf, setPdf] = useState(direct);
+  useEffect(() => {
+    let url = "";
+    let gone = false;
+    fetch(direct, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ carry }) })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (b && !gone) {
+          url = URL.createObjectURL(b);
+          setPdf(url);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [direct, carry]);
   const id = snap.trackingId ?? "";
   return (
     <div className="space-y-4">

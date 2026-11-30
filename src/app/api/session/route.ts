@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { startSession } from "@/lib/engine/orchestrator";
 import { LANGS, type Lang } from "@/lib/engine/i18n";
+import { exportCarry } from "@/lib/carry";
 
 export const runtime = "nodejs";
 
@@ -16,5 +17,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "deviceId required" }, { status: 400 });
   }
   // fresh: "start over" — abandon any unfinished form instead of offering to resume it
-  return NextResponse.json(await startSession(deviceId, LANGS.includes(lang as Lang) ? (lang as Lang) : "en", fresh === true));
+  const result = await startSession(deviceId, LANGS.includes(lang as Lang) ? (lang as Lang) : "en", fresh === true);
+  return NextResponse.json({ ...result, carry: await exportCarry(result.sessionId) });
 }

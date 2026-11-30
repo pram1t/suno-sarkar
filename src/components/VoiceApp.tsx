@@ -56,6 +56,7 @@ export default function VoiceApp() {
   }, [notice]);
 
   const sessionId = useRef<string | null>(null);
+  const carry = useRef<string | null>(null); // signed session copy: lets any server instance pick the session up
   const speaker = useRef<Speaker | null>(null);
   const listening = useRef<ListenHandle | null>(null);
   const handsFree = useRef(false);
@@ -93,6 +94,7 @@ export default function VoiceApp() {
         body: JSON.stringify({ deviceId: deviceId(), lang: saved }),
       }).then((x) => x.json());
       sessionId.current = r.sessionId;
+      carry.current = r.carry ?? carry.current;
       setSnap(r.snapshot);
       setExpect(r.expect);
       if (r.say.length) {
@@ -130,6 +132,7 @@ export default function VoiceApp() {
       body: JSON.stringify({ deviceId: deviceId(), lang: langRef.current, fresh }),
     }).then((x) => x.json());
     sessionId.current = r.sessionId;
+    carry.current = r.carry ?? carry.current;
     setSnap(r.snapshot);
     return r;
   }, []);
@@ -146,7 +149,7 @@ export default function VoiceApp() {
           method: "POST",
           headers: { "content-type": "application/json" },
           // the picker is only a hint before the first utterance; after that, the voice decides
-          body: JSON.stringify({ ...body, lang: snapRef.current?.scheme ? null : langRef.current }),
+          body: JSON.stringify({ ...body, lang: snapRef.current?.scheme ? null : langRef.current, carry: carry.current }),
         });
       } catch {
         setMode("idle");
@@ -167,6 +170,7 @@ export default function VoiceApp() {
       const r: TurnResult = await res.json();
       setLatency(Math.round(performance.now() - t0));
       sessionId.current = r.sessionId;
+      carry.current = r.carry ?? carry.current;
 
       // reply language follows the speaker: sync the picker + voice to what the server chose
       const spoken = r.snapshot.lang;
@@ -633,7 +637,7 @@ export default function VoiceApp() {
                       <Readback snap={snap} playing={mode === "speaking" ? cur?.fieldKey ?? null : null} onReplay={replay} onEdit={edit} />
                     </>
                   )}
-                  {screen === "done" && <DoneScreen snap={snap} onShare={share} onFamily={shareFamily} />}
+                  {screen === "done" && <DoneScreen snap={snap} carry={carry.current} onShare={share} onFamily={shareFamily} />}
                   {screen !== "interview" && agentLine && (
                     <div className={`rounded-3xl px-5 py-4 ${glass}`}>
                       <WordReveal className="text-2xl leading-snug font-semibold" text={agentLine} />
