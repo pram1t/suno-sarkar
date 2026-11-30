@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Segment, Snapshot, TurnResult } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
-import { browserSttAvailable, createSpeaker, deviceId, listen, type ListenHandle, type Speaker } from "@/lib/client/voice";
+import { browserSttAvailable, clearMicPreroll, createSpeaker, deviceId, listen, warmMic, warmMicIfAllowed, type ListenHandle, type Speaker } from "@/lib/client/voice";
 import { AnimatePresence, motion } from "motion/react";
 import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understanding, Waveform, glass, ui, type Mode } from "./ui";
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
@@ -32,6 +32,7 @@ type Notice = { id: number; text: string; tone: "info" | "error" };
 
 export default function VoiceApp() {
   const [sarvam, setSarvam] = useState<boolean | null>(null);
+  const sarvamRef = useRef(false);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [mode, setMode] = useState<Mode>("idle");
   const [say, setSay] = useState<Segment[]>([]);
@@ -75,7 +76,10 @@ export default function VoiceApp() {
     (async () => {
       const cfg = await fetch("/api/config").then((r) => r.json());
       setSarvam(cfg.sarvam);
+      sarvamRef.current = !!cfg.sarvam;
       speaker.current = createSpeaker(cfg.sarvam);
+      // mic already allowed on this device: open it now so the first tap records instantly
+      if (cfg.sarvam) void warmMicIfAllowed();
       if (!cfg.sarvam && !browserSttAvailable()) setNoMic(true);
       let saved: Lang = "en";
       try {
@@ -103,11 +107,14 @@ export default function VoiceApp() {
   const speak = useCallback(async (segs: Segment[]) => {
     if (!segs.length || !speaker.current) return true;
     setMode("speaking");
+    // open the mic while the question plays, so listening starts the instant it ends
+    if (handsFree.current && sarvamRef.current) void warmMic();
     const done = await speaker.current.play(
       segs.map((s) => s.text),
       langRef.current,
       (i) => setSegIdx(i),
     );
+    clearMicPreroll(); // the last moments of audio are our own voice, not the person's answer
     return done;
   }, []);
 
@@ -244,12 +251,17 @@ export default function VoiceApp() {
   };
 
   // ---------------------------------------------------------------- the one button
+  // finger down → start opening the mic ~100-200 ms before the click lands
+  const onMicDown = () => {
+    if (sarvam) void warmMic();
+  };
   const onMic = async () => {
     handsFree.current = true;
     if (mode === "thinking") return;
     if (mode === "listening") return listening.current?.stop();
     if (mode === "speaking") {
       speaker.current?.stop(); // barge-in: stop talking, start listening
+      clearMicPreroll();
       return startListening();
     }
     if (intro.current) {
@@ -501,7 +513,7 @@ export default function VoiceApp() {
             </motion.div>
 
             <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 180, damping: 14, delay: 0.3 }}>
-              <MicButton mode={mode} level={level} onPress={onMic} size={consulting ? Math.round(micSize * 0.62) : micSize} />
+              <MicButton mode={mode} level={level} onPress={onMic} onPressStart={onMicDown} size={consulting ? Math.round(micSize * 0.62) : micSize} />
             </motion.div>
 
             <div className="flex w-full flex-col items-center gap-[1.2vh]">
@@ -652,7 +664,7 @@ export default function VoiceApp() {
             transition={{ type: "spring", stiffness: 260, damping: 26 }}
           >
             <div className={`mx-auto flex max-w-6xl items-center gap-4 rounded-[28px] px-4 py-3 ${glass}`}>
-              <MicButton mode={mode} level={level} onPress={onMic} size={100} />
+              <MicButton mode={mode} level={level} onPress={onMic} onPressStart={onMicDown} size={100} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 text-base text-muted">
                   <AnimatePresence mode="wait">

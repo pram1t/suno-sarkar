@@ -30,21 +30,151 @@ export interface ListenOpts {
   onInterim?: (text: string) => void;
   /** "transcribing": recording finished, waiting for the recogniser */
   onStage?: (stage: "transcribing") => void;
+  /** the mic is live: from here on, every word is captured */
+  onReady?: () => void;
 }
 
 const NOISY_FLOOR = 0.045; // ambient RMS we call "noisy" (measured as a low percentile, not a mean)
 const MIN_SPEECH = 0.018; // absolute RMS below which nothing counts as speech
 
-// ------------------------------------------------------------------ mic + level meter
+// ------------------------------------------------------------------ mic hub (kept warm)
 
-async function openMic() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-  });
-  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new AC();
-  const src = ctx.createMediaStreamSource(stream);
-  return { stream, ctx, src };
+/**
+ * One microphone for the whole session. Opening a mic (getUserMedia + AudioContext + first frames)
+ * costs 0.5–2 s on phones and Bluetooth headsets; doing it on every tap meant the first words were
+ * lost. The hub opens once, keeps a short rolling pre-roll, and hands frames to whoever is listening.
+ * It lets go of the mic after a quiet spell or when the tab is hidden, so the OS mic dot goes away.
+ */
+type FrameSink = (data: Float32Array) => void;
+const PREROLL_MS = 600;
+const IDLE_RELEASE_MS = 45000;
+
+class MicHub {
+  private opening: Promise<void> | null = null;
+  private stream: MediaStream | null = null;
+  private ctx: AudioContext | null = null;
+  private src: MediaStreamAudioSourceNode | null = null;
+  private proc: ScriptProcessorNode | null = null;
+  private sinks = new Set<FrameSink>();
+  private ring: Float32Array[] = [];
+  private ringMax = 14;
+  private idle: ReturnType<typeof setTimeout> | undefined;
+  rate = 48000;
+
+  constructor() {
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && !this.sinks.size) this.release();
+      });
+  }
+
+  get live() {
+    return !!this.stream && this.stream.getAudioTracks().some((t) => t.readyState === "live");
+  }
+
+  /** open (or reuse) the mic. Safe to call often: call it early (on press, while a question plays). */
+  warm(): Promise<void> {
+    this.touch();
+    if (this.live && this.ctx) {
+      if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
+      return Promise.resolve();
+    }
+    if (this.opening) return this.opening;
+    this.opening = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        });
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new AC();
+        if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+        const src = ctx.createMediaStreamSource(stream);
+        const proc = ctx.createScriptProcessor(2048, 1, 1);
+        this.rate = ctx.sampleRate;
+        this.ringMax = Math.ceil(((PREROLL_MS / 1000) * ctx.sampleRate) / 2048);
+        this.ring = [];
+        proc.onaudioprocess = (e) => {
+          const data = new Float32Array(e.inputBuffer.getChannelData(0));
+          this.ring.push(data);
+          if (this.ring.length > this.ringMax) this.ring.shift();
+          this.sinks.forEach((f) => f(data));
+        };
+        src.connect(proc);
+        proc.connect(ctx.destination);
+        stream.getAudioTracks().forEach((t) => (t.onended = () => this.release()));
+        this.stream = stream;
+        this.ctx = ctx;
+        this.src = src;
+        this.proc = proc;
+      } finally {
+        this.opening = null;
+      }
+    })();
+    return this.opening;
+  }
+
+  /** subscribe to frames; returns the pre-roll (audio from just before the call) and an unsubscribe */
+  attach(sink: FrameSink): { preroll: Float32Array[]; detach: () => void } {
+    this.sinks.add(sink);
+    if (this.idle) clearTimeout(this.idle);
+    return {
+      preroll: [...this.ring],
+      detach: () => {
+        this.sinks.delete(sink);
+        this.touch();
+      },
+    };
+  }
+
+  /** forget the pre-roll (it holds the tail of our own spoken question) */
+  clearPreroll() {
+    this.ring = [];
+  }
+
+  private touch() {
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = setTimeout(() => {
+      if (!this.sinks.size) this.release();
+    }, IDLE_RELEASE_MS);
+  }
+
+  release() {
+    if (this.idle) clearTimeout(this.idle);
+    this.proc?.disconnect();
+    this.src?.disconnect();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    void this.ctx?.close().catch(() => {});
+    this.stream = null;
+    this.ctx = null;
+    this.src = null;
+    this.proc = null;
+    this.ring = [];
+  }
+}
+
+let hub: MicHub | null = null;
+const getHub = () => (hub ??= new MicHub());
+
+/** open the mic ahead of time so the next listen starts instantly. Never throws. */
+export function warmMic(): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return Promise.resolve(false);
+  return getHub()
+    .warm()
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** the next listen must not include the last ~0.6 s (our own voice was playing) */
+export function clearMicPreroll() {
+  hub?.clearPreroll();
+}
+
+/** warm the mic at page load, but only if permission was already given (never a surprise prompt) */
+export async function warmMicIfAllowed() {
+  try {
+    const st = await navigator.permissions?.query({ name: "microphone" as PermissionName });
+    if (st?.state === "granted") await warmMic();
+  } catch {}
 }
 
 function rms(buf: Float32Array) {
@@ -111,40 +241,57 @@ function listenSarvam(opts: ListenOpts): ListenHandle {
   let aborted = false;
   const endSilence = opts.endSilenceMs ?? 900;
   const result = (async (): Promise<Heard> => {
-    const { stream, ctx, src } = await openMic();
-    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    const mic = getHub();
     const chunks: Float32Array[] = [];
     const floor = new NoiseFloor();
     let speech = false, lastVoice = 0, speechFrames = 0;
-    const started = performance.now();
-
-    await new Promise<void>((resolve) => {
-      finish = resolve;
-      proc.onaudioprocess = (e) => {
-        const data = new Float32Array(e.inputBuffer.getChannelData(0));
-        const level = rms(data);
-        const now = performance.now();
-        floor.push(level);
-        const clear = floor.isSpeech(level);
-        opts.onLevel?.(level, clear);
-        chunks.push(data);
-        if (clear) {
-          speechFrames++;
-          if (speechFrames >= 2) speech = true; // two frames in a row-ish: ignore single clicks/taps
-          lastVoice = now;
-        }
-        // end-of-speech after quiet; give up after 9 s of nothing; hard cap 30 s (long account numbers)
-        if ((speech && now - lastVoice > endSilence) || (!speech && now - started > 9000) || now - started > 30000) resolve();
+    let started = performance.now();
+    let done = false;
+    const ended = new Promise<void>((resolve) => {
+      finish = () => {
+        done = true;
+        resolve();
       };
-      src.connect(proc);
-      proc.connect(ctx.destination);
     });
-
-    proc.disconnect();
-    src.disconnect();
-    stream.getTracks().forEach((t) => t.stop());
-    const rate = ctx.sampleRate;
-    await ctx.close();
+    const onFrame = (data: Float32Array) => {
+      if (done) return;
+      const level = rms(data);
+      const now = performance.now();
+      floor.push(level);
+      const clear = floor.isSpeech(level);
+      opts.onLevel?.(level, clear);
+      chunks.push(data);
+      if (clear) {
+        speechFrames++;
+        if (speechFrames >= 2) speech = true; // ignore single clicks/taps
+        lastVoice = now;
+      }
+      // end-of-speech after quiet; give up after 9 s of nothing; hard cap 30 s (long account numbers)
+      if ((speech && now - lastVoice > endSilence) || (!speech && now - started > 9000) || now - started > 30000) finish?.();
+    };
+    // subscribe first, then make sure the mic is open: if it was warm, nothing is missed at all;
+    // if it has to open now, every frame from the first one is kept
+    const { preroll, detach } = mic.attach(onFrame);
+    try {
+      await mic.warm();
+    } catch (e) {
+      detach();
+      throw e;
+    }
+    started = performance.now(); // silence timeout counts from when the mic is actually live
+    // words said just as the button was pressed live in the pre-roll: keep them
+    if (preroll.length) {
+      chunks.unshift(...preroll);
+      preroll.forEach((p) => floor.push(rms(p)));
+      if (preroll.slice(-4).some((p) => floor.isSpeech(rms(p)))) {
+        speechFrames = Math.max(speechFrames, 1);
+        lastVoice = performance.now();
+      }
+    }
+    opts.onReady?.();
+    await ended;
+    detach();
+    const rate = mic.rate;
     const noisy = floor.value > NOISY_FLOOR;
     if (aborted || !speech) return { text: "", confidence: null, lang: null, noisy };
 
@@ -190,29 +337,19 @@ function listenBrowser(opts: ListenOpts): ListenHandle {
   rec.continuous = long;
   rec.maxAlternatives = 1;
 
-  // level meter (skipped on Android, where a second mic consumer can starve recognition)
+  // level meter from the shared warm mic (skipped on Android, where a second mic consumer can starve recognition)
   let meter: { stop: () => void } | null = null;
   const floor = new NoiseFloor();
   if (!/Android/i.test(navigator.userAgent)) {
-    openMic()
-      .then(({ stream, ctx, src }) => {
-        const an = ctx.createAnalyser();
-        an.fftSize = 1024;
-        src.connect(an);
-        const buf = new Float32Array(an.fftSize);
-        let raf = 0;
-        const loop = () => {
-          an.getFloatTimeDomainData(buf);
-          const lv = rms(buf);
-          floor.push(lv);
-          opts.onLevel?.(lv, floor.isSpeech(lv));
-          raf = requestAnimationFrame(loop);
-        };
-        loop();
-        meter = { stop: () => { cancelAnimationFrame(raf); stream.getTracks().forEach((t) => t.stop()); ctx.close(); } };
-      })
-      .catch(() => {});
+    const { detach } = getHub().attach((data) => {
+      const lv = rms(data);
+      floor.push(lv);
+      opts.onLevel?.(lv, floor.isSpeech(lv));
+    });
+    meter = { stop: detach };
+    void warmMic();
   }
+  queueMicrotask(() => opts.onReady?.());
 
   let finalText = "", conf: number | null = null, aborted = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;

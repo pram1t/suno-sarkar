@@ -111,12 +111,13 @@ const MIC_BG: Record<Mode, string> = {
 };
 const BLOB = ["50% 50% 50% 50%", "58% 42% 55% 45% / 45% 55% 45% 55%", "44% 56% 40% 60% / 60% 40% 58% 42%", "50% 50% 50% 50%"];
 
-export function MicButton({ mode, level, onPress, size = 200 }: { mode: Mode; level: number; onPress: () => void; size?: number }) {
+export function MicButton({ mode, level, onPress, onPressStart, size = 200 }: { mode: Mode; level: number; onPress: () => void; onPressStart?: () => void; size?: number }) {
   const reduce = useReducedMotion();
   const inner = size * 0.78;
   const react = mode === "listening" ? Math.min(level * 7, 0.3) : 0;
   return (
     <motion.button
+      onPointerDown={() => onPressStart?.()}
       onClick={() => {
         navigator.vibrate?.(18);
         onPress();

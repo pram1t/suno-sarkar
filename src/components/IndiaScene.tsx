@@ -496,9 +496,8 @@ function Traveller({
 
 // ------------------------------------------------------------------ scene
 
-export function IndiaScene({ mode, level = 0 }: { mode: Mode; level?: number }) {
+export function IndiaScene({ mode }: { mode: Mode; level?: number }) {
   const reduce = !!useReducedMotion();
-  const glow = mode === "speaking" ? 1.12 : mode === "listening" ? 1 + Math.min(level * 3, 0.15) : 1;
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
@@ -507,11 +506,10 @@ export function IndiaScene({ mode, level = 0 }: { mode: Mode; level?: number }) 
       <motion.div className="absolute inset-0" animate={{ backgroundColor: SKY_TINT[mode] }} transition={{ duration: 1.2 }} />
 
       {/* sun */}
-      <motion.div
-        className="absolute right-[3%] bottom-[25%] h-[16vmin] w-[16vmin] rounded-full sm:right-[14%] sm:bottom-[38%] sm:h-[22vmin] sm:w-[22vmin]"
+      {/* fixed: never reacts to the voice (the mic button does that) */}
+      <div
+        className="absolute right-[3%] bottom-[25%] h-[16vmin] w-[16vmin] rounded-full opacity-85 sm:right-[14%] sm:bottom-[38%] sm:h-[22vmin] sm:w-[22vmin]"
         style={{ background: "radial-gradient(circle, #ffd29a 0%, #ffbf78 45%, rgba(255,191,120,0) 70%)" }}
-        animate={reduce ? { scale: glow } : { scale: [glow, glow * 1.08, glow], opacity: [0.75, 0.95, 0.75] }}
-        transition={reduce ? { duration: 0.6 } : loop(6, 0, { ease: "easeInOut" })}
       />
 
       {/* kites */}
