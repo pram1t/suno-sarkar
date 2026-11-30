@@ -140,5 +140,7 @@ export interface TurnResult {
   sessionId: string;
   say: Segment[];
   expect: "yesno" | "value" | "digits" | "free" | "none";
+  /** lines worth synthesising ahead of time (next questions), so replies play with no gap */
+  prefetch?: string[];
   snapshot: Snapshot;
 }

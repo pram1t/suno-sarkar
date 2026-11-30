@@ -645,7 +645,8 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
   };
   const turnFieldKey = ctx.state.fieldKey;
 
-  if (input.noisy) sayL(ctx, t("noisy", lang));
+  // only nudge about noise when the noise actually cost us the words; if we understood, just carry on
+  if (input.noisy && !text) sayL(ctx, t("noisy", lang));
   const repeatPrompt = () => {
     const f = ctx.scheme && fieldOf(ctx.scheme, ctx.state.fieldKey);
     const st = ctx.state;
@@ -761,7 +762,19 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
     p === "ask" ? (cur?.fieldType === "digits" ? "digits" : "value")
       : p === "intent" || p === "pick_field" || p === "readback" ? "free"
         : p === "closed" ? "none" : "yesno";
-  return { sessionId: finalId, say: ctx.say, expect, snapshot: await snapshot(finalId) };
+
+  // lines the client should synthesise now, so the next reply plays the instant it is needed:
+  // the next unanswered questions (after "haan") and the current question (after "nahi").
+  const prefetch: string[] = [];
+  if (ctx.scheme && (p === "ask" || p === "confirm")) {
+    const fields = ctx.scheme.fields;
+    const i = Math.max(0, fields.findIndex((f) => f.key === ctx.state.fieldKey));
+    const upcoming = fields.slice(i + 1).filter((f) => !ctx.state.values[f.key]?.confirmed && !ctx.state.values[f.key]?.help).slice(0, 2);
+    for (const f of upcoming) prefetch.push(pick(f.plainQuestion, ctx.lang));
+    if (cur) prefetch.push(pick(cur.plainQuestion, ctx.lang), t("reask", ctx.lang));
+    if (upcoming.length === 0) prefetch.push(t("readbackIntro", ctx.lang));
+  }
+  return { sessionId: finalId, say: ctx.say, expect, prefetch, snapshot: await snapshot(finalId) };
 }
 
 // ---------------------------------------------------------------- snapshot (UI + family mirror)

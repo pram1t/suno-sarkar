@@ -50,12 +50,54 @@ const UI = {
   micBlocked: { en: "Microphone is blocked — allow mic access in your browser", hi: "माइक बंद है — ब्राउज़र में माइक की अनुमति दीजिए", ta: "மைக் தடுக்கப்பட்டுள்ளது — உலாவியில் அனுமதி கொடுங்கள்", od: "ମାଇକ ବନ୍ଦ ଅଛି — ବ୍ରାଉଜରରେ ଅନୁମତି ଦିଅନ୍ତୁ" },
   restarted: { en: "Started a fresh session", hi: "नया सत्र शुरू किया", ta: "புதிய அமர்வு தொடங்கியது", od: "ନୂଆ ସେସନ ଆରମ୍ଭ ହେଲା" },
   startOver: { en: "Start over", hi: "फिर से शुरू करें", ta: "மீண்டும் தொடங்கு", od: "ପୁଣି ଆରମ୍ଭ କରନ୍ତୁ" },
+  understanding: { en: "Understanding what you said", hi: "आपकी बात समझ रही हूँ", ta: "நீங்கள் சொன்னதைப் புரிந்துகொள்கிறேன்", od: "ଆପଣଙ୍କ କଥା ବୁଝୁଛି" },
 } as const;
 export type UIKey = keyof typeof UI;
 export const ui = (k: UIKey, lang: Lang) => UI[k][lang] ?? UI[k].en;
 
 const spring = { type: "spring" as const, stiffness: 420, damping: 30 };
 export const glass = "border border-white/70 bg-white/70 shadow-[0_10px_40px_-12px_rgba(27,31,59,0.25)] backdrop-blur-xl";
+
+// ------------------------------------------------------------------ "understanding…" (recording done, recogniser working)
+
+/** Morphing sound bars + a light sweep across the label — replaces the bare "…" while speech is transcribed. */
+export function Understanding({ lang, compact = false }: { lang: Lang; compact?: boolean }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      role="status"
+      aria-live="polite"
+      className={`inline-flex items-center gap-3 rounded-full ${compact ? "" : "border border-white/80 bg-white/70 px-4 py-2 shadow-[0_8px_28px_-12px_rgba(27,31,59,0.4)] backdrop-blur-xl"}`}
+      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={spring}
+    >
+      <span className="flex h-6 items-center gap-[3px]" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <motion.span
+            key={i}
+            className="w-[4px] rounded-full bg-gradient-to-t from-saffron to-indigo"
+            initial={{ height: 6 }}
+            animate={reduce ? { height: 12 } : { height: [6, 22, 10, 18, 6] }}
+            transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.12, ease: "easeInOut" }}
+          />
+        ))}
+      </span>
+      <span className="relative overflow-hidden font-semibold text-ink" style={{ fontSize: compact ? "1.05rem" : "clamp(1rem, 2.4vh, 1.35rem)" }}>
+        {ui("understanding", lang)}
+        {!reduce && (
+          <motion.span
+            aria-hidden
+            className="absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/80 to-transparent"
+            animate={{ x: ["0%", "420%"] }}
+            transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+          />
+        )}
+      </span>
+    </motion.div>
+  );
+}
 
 // ------------------------------------------------------------------ mic button: liquid, audio-reactive
 

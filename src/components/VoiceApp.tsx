@@ -4,7 +4,7 @@ import type { Segment, Snapshot, TurnResult } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
 import { browserSttAvailable, createSpeaker, deviceId, listen, type ListenHandle, type Speaker } from "@/lib/client/voice";
 import { AnimatePresence, motion } from "motion/react";
-import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Waveform, glass, ui, type Mode } from "./ui";
+import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understanding, Waveform, glass, ui, type Mode } from "./ui";
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
 import { LANG_OPTIONS, LangSwitcher } from "./LangSwitcher";
 
@@ -64,6 +64,9 @@ export default function VoiceApp() {
   const snapRef = useRef<Snapshot | null>(snap);
   snapRef.current = snap;
   const startRef = useRef<() => void>(() => {});
+  const turnSeq = useRef(0);
+  const expectRef = useRef<TurnResult["expect"]>(expect);
+  expectRef.current = expect;
 
   // ---------------------------------------------------------------- boot
   useEffect(() => {
@@ -126,6 +129,7 @@ export default function VoiceApp() {
   const sendTurn = useCallback(
     async (body: TurnBody, retried = false): Promise<void> => {
       if (!sessionId.current) return;
+      const seq = ++turnSeq.current; // a newer tap/utterance makes this turn's reply stale
       setMode("thinking");
       const t0 = performance.now();
       let res: Response;
@@ -166,10 +170,16 @@ export default function VoiceApp() {
           localStorage.setItem(LANG_KEY, spoken);
         } catch {}
       }
+      // warm the next questions now, and hold the new text until its voice is ready (≤1.5 s),
+      // so words on screen and words in the ear arrive together
+      speaker.current?.prefetch(r.prefetch ?? [], spoken);
+      if (r.say[0]) await speaker.current?.ready(r.say[0].text, spoken);
+      if (seq !== turnSeq.current) return; // user already moved on (tapped / spoke again): never talk over them
       setSnap(r.snapshot);
       setSay(r.say);
       setSegIdx(0);
       setExpect(r.expect);
+      expectRef.current = r.expect;
       const finished = await speak(r.say);
       if (finished && r.expect !== "none" && handsFree.current) startRef.current();
       else if (finished) setMode("idle");
@@ -188,11 +198,17 @@ export default function VoiceApp() {
       // auto-detect, so it listens in the current conversation language.
       lang: sarvam ? null : langRef.current,
       sarvam,
+      // numbers are said digit by digit with natural pauses: don't cut the person off mid-number
+      endSilenceMs: expectRef.current === "digits" ? 2400 : 1000,
       onLevel: (lv, isClear) => {
         setLevels((prev) => [...prev.slice(1), lv]);
         setClear(isClear);
       },
       onInterim: (txt) => setTranscript(txt),
+      onStage: () => {
+        setMode("thinking"); // recording done; show "understanding…" while the recogniser works
+        setTranscript("");
+      },
     });
     listening.current = h;
     h.result
@@ -201,7 +217,7 @@ export default function VoiceApp() {
         listening.current = null;
         setLevels(Array(BARS).fill(0));
         setTranscript(heard.text);
-        setNoisy(heard.noisy);
+        setNoisy(heard.noisy && !heard.text.trim()); // only flag noise when it actually cost us the words
         if (heard.text.trim()) return sendTurn({ text: heard.text, confidence: heard.confidence, noisy: heard.noisy, heardLang: heard.lang });
         // heard nothing: never loop the mic on silence. One spoken nudge if it is noisy, then wait for a tap.
         handsFree.current = false;
@@ -219,6 +235,7 @@ export default function VoiceApp() {
   startRef.current = startListening;
 
   const stopAll = () => {
+    turnSeq.current++; // any reply still loading is now stale and must not play
     speaker.current?.stop();
     const h = listening.current;
     listening.current = null;
@@ -508,10 +525,14 @@ export default function VoiceApp() {
                 {mode === "listening" ? <Waveform levels={levels.slice(-28)} clear={clear} active /> : null}
               </div>
               <div className="flex min-h-[2.6em] max-w-2xl items-start justify-center" style={{ fontSize: consulting ? "clamp(1rem, 2.3vh, 1.35rem)" : "clamp(1.1rem, 2.7vh, 1.6rem)" }}>
-                <WordReveal
-                  className="leading-snug font-semibold"
-                  text={(mode === "listening" || mode === "thinking") && transcript ? `“${transcript}”` : agentLine || ui("homeHint", lang)}
-                />
+                {mode === "thinking" && !transcript ? (
+                  <Understanding lang={lang} />
+                ) : (
+                  <WordReveal
+                    className="leading-snug font-semibold"
+                    text={(mode === "listening" || mode === "thinking") && transcript ? `“${transcript}”` : agentLine || ui("homeHint", lang)}
+                  />
+                )}
               </div>
               {/* consult: the scheme the assistant thinks fits, with a one-tap (or one-word) start */}
               <AnimatePresence>
@@ -665,6 +686,10 @@ export default function VoiceApp() {
                 </div>
                 {mode === "listening" ? (
                   <Waveform levels={levels.slice(-24)} clear={clear} active />
+                ) : mode === "thinking" && !transcript ? (
+                  <div className="py-1">
+                    <Understanding lang={lang} compact />
+                  </div>
                 ) : (
                   <AnimatePresence mode="wait">
                     <motion.p key={transcript} className="truncate text-xl" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
