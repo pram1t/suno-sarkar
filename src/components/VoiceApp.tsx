@@ -473,7 +473,7 @@ export default function VoiceApp() {
         transition={{ type: "spring", stiffness: 200, damping: 22 }}
       >
         {/* the wave bars in the mark move while listening / speaking */}
-        <Logo mode={mode} size={42} />
+        <Logo mode={mode} size={52} />
         <div className="flex items-center gap-2 text-sm">
           <AnimatePresence>
             {latency !== null && (
@@ -489,7 +489,7 @@ export default function VoiceApp() {
               className="flex items-center gap-1.5 rounded-full bg-saffron px-3 py-1 font-bold text-white shadow-[0_6px_18px_-8px_rgba(217,96,26,0.8)]"
             >
               <span aria-hidden>📞</span>
-              <span className="hidden md:inline">{helpline.replace(/^(\+\d)(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3 $4")}</span>
+              <span className="hidden md:inline">{helpline.replace(/^(\+\d)(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3 $4").replace(/^\+91(\d{2})(\d{4})(\d{4})$/, "+91 $1 $2 $3")}</span>
               <span className="md:hidden">Call</span>
             </a>
           )}

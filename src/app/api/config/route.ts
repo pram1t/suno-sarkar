@@ -8,6 +8,7 @@ export async function GET() {
   return NextResponse.json({
     sarvam: sarvamEnabled(),
     confidenceThreshold: Number(process.env.STT_CONFIDENCE_THRESHOLD ?? 0.85),
-    helpline: process.env.TWILIO_NUMBER || null, // the phone line for people without a smartphone
+    // the number shown/dialled for people without a smartphone (the Indian line); TWILIO_NUMBER stays the SMS sender
+    helpline: process.env.HELPLINE_NUMBER || process.env.TWILIO_NUMBER || null,
   });
 }
