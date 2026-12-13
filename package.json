@@ -12,7 +12,8 @@
     "setup": "prisma db push && prisma db seed",
     "postinstall": "prisma generate",
     "vercel-build": "node scripts/vercel-build.mjs",
-    "test": "tsx scripts/acceptance.ts && tsx scripts/phone-acceptance.ts"
+    "test": "tsx scripts/acceptance.ts && tsx scripts/phone-acceptance.ts",
+    "bridge": "tsx bridge/exotel-bridge.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -23,7 +24,8 @@
     "prisma": "^6.19.3",
     "qrcode": "^1.5.4",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -32,6 +34,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.1",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",
