@@ -6,10 +6,21 @@ export const runtime = "nodejs";
 
 const cache = new Map<string, Buffer>(); // agent lines repeat a lot; keep TTS under the 800 ms budget
 
+/** GET /api/tts?l=hi&t=<base64url text> — for the phone line, where Twilio <Play> fetches the audio. */
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  const text = Buffer.from(u.searchParams.get("t") ?? "", "base64url").toString("utf8").slice(0, 1500);
+  return synth(text, u.searchParams.get("l"));
+}
+
 export async function POST(req: Request) {
-  if (!sarvamEnabled()) return NextResponse.json({ error: "sarvam not configured" }, { status: 501 });
   const { text, lang } = await req.json();
-  const l: Lang = LANGS.includes(lang) ? lang : "hi";
+  return synth(String(text), lang);
+}
+
+async function synth(text: string, lang: unknown) {
+  if (!sarvamEnabled()) return NextResponse.json({ error: "sarvam not configured" }, { status: 501 });
+  const l: Lang = LANGS.includes(lang as Lang) ? (lang as Lang) : "hi";
   const k = `${l}|${text}`;
   try {
     let wav = cache.get(k);

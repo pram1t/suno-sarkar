@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled (Supabase: port 6543, ?pgbouncer=true)
+  directUrl = env("DIRECT_URL") // direct, for schema pushes
 }
 
 /// A verified government scheme. rulesJson is the ONLY source of truth for eligibility.
@@ -45,7 +46,8 @@ model Field {
 
 model Session {
   id         String    @id @default(cuid())
-  deviceId   String
+  deviceId   String // browser device id, or "tel:<E.164>" for phone callers
+  channel    String    @default("web") // web | phone
   schemeId   String?
   scheme     Scheme?   @relation(fields: [schemeId], references: [id])
   lang       String    @default("hi")
@@ -56,6 +58,7 @@ model Session {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   turns      Turn[]
+  documents  FetchedDocument[]
 
   @@index([deviceId, updatedAt])
 }
@@ -77,4 +80,77 @@ model Turn {
   createdAt     DateTime @default(now())
 
   @@index([sessionId, createdAt])
+}
+
+// ---------------------------------------------------------------- phone line (feature-phone users)
+
+/// A person who calls the helpline, recognised by caller ID. Holds the phone conversation's own
+/// state (language, OTP wait...) — the form itself lives in Session, exactly like the web app.
+model Caller {
+  id        String      @id @default(cuid())
+  phone     String      @unique // E.164
+  lang      String?
+  stage     String      @default("new") // new | lang | engine | otp_wait | done
+  stageData Json?
+  callCount Int         @default(0)
+  sessionId String? // current form session
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  calls     PhoneCall[]
+}
+
+model PhoneCall {
+  id        String    @id @default(cuid())
+  callSid   String    @unique
+  callerId  String
+  caller    Caller    @relation(fields: [callerId], references: [id], onDelete: Cascade)
+  sessionId String?
+  status    String    @default("in-progress")
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+}
+
+/// One-time codes. Only a hash is stored; short expiry and an attempt cap.
+model Otp {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  purpose    String // doc_consent
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Documents fetched (with the citizen's OTP consent) for one application. DEMO source for now;
+/// the real source is a DigiLocker requester integration. Holds only what the form needs.
+model FetchedDocument {
+  id        String   @id @default(cuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  docType   String // aadhaar | bank_passbook | land_record | death_certificate | income_certificate
+  issuer    String
+  data      Json
+  demo      Boolean  @default(true)
+  fetchedAt DateTime @default(now())
+
+  @@index([sessionId])
+}
+
+/// Transactional outbox for SMS: every message is written here first, then delivered by the
+/// provider (Twilio). Survives provider outages and is visible on the demo inbox.
+model SmsOutbox {
+  id          String    @id @default(cuid())
+  to          String
+  body        String
+  kind        String // otp | confirmation | info
+  status      String    @default("queued") // queued | sent | failed | skipped
+  providerSid String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([to, createdAt])
 }

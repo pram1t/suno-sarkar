@@ -777,6 +777,56 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
   return { sessionId: finalId, say: ctx.say, expect, prefetch, snapshot: await snapshot(finalId) };
 }
 
+// ---------------------------------------------------------------- documents → form (phone line)
+
+/**
+ * Fill form fields from documents the citizen consented to share (OTP), then carry on with the next
+ * unanswered question. Fields the person already confirmed by voice are never overwritten.
+ * Returns the keys that were filled and the next lines to speak.
+ */
+export async function prefillFromDocuments(sessionId: string, values: Record<string, string>, intro: string): Promise<TurnResult & { filled: string[] }> {
+  const row = await prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+  const schemes = await loadSchemes();
+  const lang = row.lang as Lang;
+  const ctx: Ctx = {
+    session: { id: row.id, deviceId: row.deviceId, lang, schemeId: row.schemeId, shareToken: row.shareToken, status: row.status, trackingId: row.trackingId },
+    state: { ...emptyState(), ...(row.state as unknown as EngineState) },
+    scheme: schemes.find((s) => s.id === row.schemeId) ?? null,
+    lang,
+    say: [],
+  };
+  const filled: string[] = [];
+  if (ctx.scheme) {
+    for (const f of ctx.scheme.fields) {
+      const v = values[f.key];
+      if (v == null || ctx.state.values[f.key]?.confirmed) continue;
+      ctx.state.values[f.key] = { value: v, confirmed: true, corrected: false, reused: true };
+      filled.push(f.key);
+      await prisma.turn.create({
+        data: { sessionId: row.id, agentSaid: "(from consented document — demo source)", fieldId: f.id, fieldKey: f.key, value: v, confirmed: true },
+      });
+    }
+    sayL(ctx, intro);
+    const res = checkEligibility(ctx.scheme, ctx.state.values, lang);
+    ctx.state.eligibility = res;
+    if (res.status === "ineligible") {
+      verdict(ctx, false);
+      await offerNearest(ctx);
+    } else if (ctx.state.phase === "ask" || ctx.state.phase === "confirm" || ctx.state.phase === "resume_offer" || ctx.state.phase === "intent") {
+      askNextField(ctx);
+    } else if (ctx.state.phase === "readback") {
+      readback(ctx);
+    }
+  } else sayL(ctx, intro);
+  await prisma.session.update({ where: { id: row.id }, data: { state: ctx.state as unknown as Prisma.InputJsonValue } });
+  await prisma.turn.create({ data: { sessionId: row.id, agentSaid: ctx.say.map((s) => s.text).join(" ") } });
+  const cur = ctx.scheme && fieldOf(ctx.scheme, ctx.state.fieldKey);
+  const p = ctx.state.phase;
+  const expect: TurnResult["expect"] =
+    p === "ask" ? (cur?.fieldType === "digits" ? "digits" : "value") : p === "intent" || p === "readback" || p === "pick_field" ? "free" : p === "closed" ? "none" : "yesno";
+  return { sessionId: row.id, say: ctx.say, expect, filled, snapshot: await snapshot(row.id) };
+}
+
 // ---------------------------------------------------------------- snapshot (UI + family mirror)
 
 export async function snapshot(sessionId: string, opts: { family?: boolean } = {}): Promise<Snapshot> {

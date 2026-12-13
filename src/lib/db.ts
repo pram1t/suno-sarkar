@@ -1,25 +1,10 @@
 import { PrismaClient } from "@prisma/client";
-import { copyFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
 
 /**
- * SQLite everywhere. On Vercel the deployed filesystem is read-only, so the seeded database built
- * during `vercel-build` (prisma/suno.db) is copied to /tmp on the first request of each instance.
- * /tmp is per-instance and temporary: fine for a demo, not for real applications (use Postgres there).
+ * Postgres everywhere: local docker in dev, docker-compose's own db service, Supabase in production.
+ * One client per process (serverless instances reuse it across requests). Pooling is done by
+ * Supabase's pooler (DATABASE_URL on port 6543 with ?pgbouncer=true&connection_limit=1).
  */
-function databaseUrl(): string | undefined {
-  // no .env at all is fine: default to the bundled SQLite file
-  if (!process.env.VERCEL) return process.env.DATABASE_URL ? undefined : "file:./suno.db";
-  const target = "/tmp/suno.db";
-  if (!existsSync(target)) {
-    const bundled = [join(process.cwd(), "prisma", "suno.db"), join(__dirname, "..", "..", "prisma", "suno.db")].find(existsSync);
-    if (!bundled) throw new Error("bundled prisma/suno.db not found — did vercel-build run?");
-    copyFileSync(bundled, target);
-  }
-  return `file:${target}`;
-}
-
 const g = globalThis as unknown as { prisma?: PrismaClient };
-const url = databaseUrl();
-export const prisma = g.prisma ?? new PrismaClient(url ? { datasources: { db: { url } } } : undefined);
+export const prisma = g.prisma ?? new PrismaClient();
 g.prisma = prisma;

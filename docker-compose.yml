@@ -1,13 +1,42 @@
 # One command:  docker compose up --build   ->  http://localhost:3000
-# Works with no keys and no .env file. Set SARVAM_API_KEY (in your shell or a .env next to this
-# file) to switch from the browser's built-in voice to Sarvam's Indic speech + auto language detection.
+# Works with no keys and no .env file (browser voice; phone line + SMS show "not configured").
+# Optional, in your shell or a .env next to this file:
+#   SARVAM_API_KEY                                   Sarvam Indic speech + auto language detection
+#   TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_NUMBER   phone helpline + SMS
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: suno
+      POSTGRES_PASSWORD: suno
+      POSTGRES_DB: suno
+    volumes:
+      - suno-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U suno -d suno"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   app:
     build: .
     image: suno-sarkar:latest
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "3000:3000"
     environment:
+      DATABASE_URL: postgresql://suno:suno@db:5432/suno
+      DIRECT_URL: postgresql://suno:suno@db:5432/suno
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       STT_CONFIDENCE_THRESHOLD: ${STT_CONFIDENCE_THRESHOLD:-0.85}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_NUMBER: ${TWILIO_NUMBER:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     restart: unless-stopped
+
+volumes:
+  suno-db:

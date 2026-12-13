@@ -33,6 +33,7 @@ type Notice = { id: number; text: string; tone: "info" | "error" };
 export default function VoiceApp() {
   const [sarvam, setSarvam] = useState<boolean | null>(null);
   const sarvamRef = useRef(false);
+  const [helpline, setHelpline] = useState<string | null>(null);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [mode, setMode] = useState<Mode>("idle");
   const [say, setSay] = useState<Segment[]>([]);
@@ -78,6 +79,7 @@ export default function VoiceApp() {
       const cfg = await fetch("/api/config").then((r) => r.json());
       setSarvam(cfg.sarvam);
       sarvamRef.current = !!cfg.sarvam;
+      setHelpline(cfg.helpline ?? null);
       speaker.current = createSpeaker(cfg.sarvam);
       // mic already allowed on this device: open it now so the first tap records instantly
       if (cfg.sarvam) void warmMicIfAllowed();
@@ -426,6 +428,17 @@ export default function VoiceApp() {
               </motion.span>
             )}
           </AnimatePresence>
+          {helpline && (
+            <a
+              href={`tel:${helpline}`}
+              title="No smartphone? Call the helpline from any phone"
+              className="flex items-center gap-1.5 rounded-full bg-saffron px-3 py-1 font-bold text-white shadow-[0_6px_18px_-8px_rgba(217,96,26,0.8)]"
+            >
+              <span aria-hidden>📞</span>
+              <span className="hidden md:inline">{helpline.replace(/^(\+\d)(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3 $4")}</span>
+              <span className="md:hidden">Call</span>
+            </a>
+          )}
           <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold backdrop-blur sm:flex ${sarvam ? "bg-leaf-soft/90 text-leaf" : "bg-indigo-soft/90 text-indigo"}`}>
             <motion.span className={`h-2 w-2 rounded-full ${sarvam ? "bg-leaf" : "bg-indigo"}`} animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.6, repeat: Infinity }} />
             {sarvam === null ? "…" : sarvam ? "Sarvam voice" : "Browser voice"}
