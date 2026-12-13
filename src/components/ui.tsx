@@ -603,7 +603,7 @@ const EXAMPLES: Record<Lang, string[]> = {
 };
 const SAY_LIKE: Record<Lang, string> = { en: "Say something like", hi: "कुछ ऐसे बोलिए", ta: "இப்படிச் சொல்லுங்கள்", od: "ଏପରି କୁହନ୍ତୁ" };
 
-/** "Say something like" + example prompts that slide in, pause, and slide out — one at a time. */
+/** "Say something like" + example prompts that roll up from below, pause, and roll out the top — one at a time. */
 export function PromptTicker({ lang }: { lang: Lang }) {
   const reduce = useReducedMotion();
   const items = EXAMPLES[lang] ?? EXAMPLES.en;
@@ -616,14 +616,14 @@ export function PromptTicker({ lang }: { lang: Lang }) {
   return (
     <div className="flex flex-col items-center gap-1.5">
       <span className="text-[0.62em] font-semibold tracking-wide text-muted uppercase">{SAY_LIKE[lang]}</span>
-      <div className="relative w-full overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
+      <div className="relative w-full overflow-hidden [mask-image:linear-gradient(180deg,transparent,black_22%,black_78%,transparent)]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${lang}-${i}`}
             className="px-6 py-1 text-center leading-snug font-semibold whitespace-nowrap max-sm:whitespace-normal"
-            initial={reduce ? { opacity: 0 } : { x: 120, opacity: 0, filter: "blur(4px)" }}
-            animate={{ x: 0, opacity: 1, filter: "blur(0px)" }}
-            exit={reduce ? { opacity: 0 } : { x: -120, opacity: 0, filter: "blur(4px)" }}
+            initial={reduce ? { opacity: 0 } : { y: "100%", opacity: 0, filter: "blur(3px)" }}
+            animate={{ y: "0%", opacity: 1, filter: "blur(0px)" }}
+            exit={reduce ? { opacity: 0 } : { y: "-100%", opacity: 0, filter: "blur(3px)" }}
             transition={{ type: "spring", stiffness: 140, damping: 20 }}
           >
             “{items[i]}”
@@ -632,7 +632,7 @@ export function PromptTicker({ lang }: { lang: Lang }) {
       </div>
       <div className="flex gap-1.5">
         {items.map((_, k) => (
-          <motion.span key={k} className="h-1.5 rounded-full bg-saffron" animate={{ width: k === i ? 18 : 6, opacity: k === i ? 1 : 0.3 }} transition={{ duration: 0.3 }} />
+          <motion.span key={k} className="h-1.5 w-1.5 rounded-full bg-saffron" animate={{ scale: k === i ? 1.5 : 1, opacity: k === i ? 1 : 0.3 }} transition={{ duration: 0.3 }} />
         ))}
       </div>
     </div>
