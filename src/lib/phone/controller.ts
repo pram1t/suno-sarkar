@@ -16,6 +16,7 @@ import { detectYesNo, parseDigits } from "../engine/parse";
 import type { Lang } from "../engine/i18n";
 import type { Snapshot, TurnResult } from "../engine/types";
 import { sarvamEnabled } from "../sarvam";
+import { ttsUrl } from "../security/tts-sign";
 import { docList, fetchDocuments, SCHEME_DOCS } from "./documents";
 import { GATHER_LANG, pl, SAY_LANG, SMS } from "./lines";
 import { issueOtp, verifyOtp } from "./otp";
@@ -43,7 +44,7 @@ export interface CallEvent {
 // ---------------------------------------------------------------- speaking
 
 function speak(text: string, lang: Lang): Verb {
-  if (sarvamEnabled()) return { play: `/api/tts?l=${lang}&t=${Buffer.from(text).toString("base64url")}` };
+  if (sarvamEnabled()) return { play: ttsUrl(text, lang) }; // signed: /api/tts only speaks server-issued lines
   return { say: text, lang: SAY_LANG[lang] };
 }
 

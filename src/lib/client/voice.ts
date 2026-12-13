@@ -406,19 +406,26 @@ export interface Speaker {
   ready: (text: string, lang: Lang, maxWaitMs?: number) => Promise<void>;
   play: (texts: string[], lang: Lang, onIndex: (i: number) => void) => Promise<boolean>; // false if interrupted
   stop: () => void;
+  /** signed audio urls from the server (TurnResult.audio); only these lines can be synthesised */
+  addUrls: (urls: Record<string, string> | undefined) => void;
+  /** signed url for a line, if the server issued one */
+  urlFor: (text: string, lang: Lang) => string | undefined;
 }
 
 export function createSpeaker(sarvam: boolean): Speaker {
   let gen = 0;
   let audio: HTMLAudioElement | null = null;
   const cache = new Map<string, Promise<string | null>>(); // key -> object URL (kept for reuse)
+  const signed = new Map<string, string>(); // key -> signed /api/tts url (GET, CDN-cached)
 
   const key = (text: string, lang: Lang) => `${lang}|${text}`;
   const fetchAudio = (text: string, lang: Lang): Promise<string | null> => {
     const k = key(text, lang);
     let p = cache.get(k);
     if (!p) {
-      p = fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang }) })
+      const url = signed.get(k);
+      if (!url) return Promise.resolve(null); // not a server-issued line: the caller falls back to device voice
+      p = fetch(url)
         .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
         .catch(() => null);
       p.then((u) => {
@@ -450,6 +457,11 @@ export function createSpeaker(sarvam: boolean): Speaker {
     });
 
   return {
+    addUrls(urls) {
+      for (const [k, v] of Object.entries(urls ?? {})) signed.set(k, v);
+      if (signed.size > 400) signed.delete(signed.keys().next().value!);
+    },
+    urlFor: (text, lang) => signed.get(key(text, lang)),
     prefetch(texts, lang) {
       if (!sarvam) return;
       texts.filter(Boolean).forEach((t) => void fetchAudio(t, lang));

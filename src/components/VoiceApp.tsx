@@ -57,7 +57,6 @@ export default function VoiceApp() {
   }, [notice]);
 
   const sessionId = useRef<string | null>(null);
-  const carry = useRef<string | null>(null); // signed session copy: lets any server instance pick the session up
   const speaker = useRef<Speaker | null>(null);
   const listening = useRef<ListenHandle | null>(null);
   const handsFree = useRef(false);
@@ -96,7 +95,7 @@ export default function VoiceApp() {
         body: JSON.stringify({ deviceId: deviceId(), lang: saved }),
       }).then((x) => x.json());
       sessionId.current = r.sessionId;
-      carry.current = r.carry ?? carry.current;
+      speaker.current?.addUrls(r.audio);
       setSnap(r.snapshot);
       setExpect(r.expect);
       if (r.say.length) {
@@ -134,7 +133,7 @@ export default function VoiceApp() {
       body: JSON.stringify({ deviceId: deviceId(), lang: langRef.current, fresh }),
     }).then((x) => x.json());
     sessionId.current = r.sessionId;
-    carry.current = r.carry ?? carry.current;
+    speaker.current?.addUrls(r.audio);
     setSnap(r.snapshot);
     return r;
   }, []);
@@ -145,13 +144,21 @@ export default function VoiceApp() {
       const seq = ++turnSeq.current; // a newer tap/utterance makes this turn's reply stale
       setMode("thinking");
       const t0 = performance.now();
-      let res: Response;
-      try {
-        res = await fetch(`/api/session/${sessionId.current}/turn`, {
+      // one id per answer: a network retry re-sends the SAME id, and the server replays its stored reply
+      // instead of applying "haan" twice (which would answer the next question)
+      const clientTurnId = crypto.randomUUID();
+      const post = () =>
+        fetch(`/api/session/${sessionId.current}/turn`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           // the picker is only a hint before the first utterance; after that, the voice decides
-          body: JSON.stringify({ ...body, lang: snapRef.current?.scheme ? null : langRef.current, carry: carry.current }),
+          body: JSON.stringify({ ...body, lang: snapRef.current?.scheme ? null : langRef.current, clientTurnId }),
+        });
+      let res: Response;
+      try {
+        res = await post().catch(async () => {
+          await new Promise((r) => setTimeout(r, 600));
+          return post(); // flaky mobile data: one safe retry
         });
       } catch {
         setMode("idle");
@@ -159,7 +166,7 @@ export default function VoiceApp() {
         return flash(ui("netError", langRef.current), "error");
       }
       if (res.status === 410 && !retried) {
-        // this server instance lost the session (temporary DB on serverless): start fresh, replay once
+        // the session no longer exists (e.g. cleared after the retention period): start fresh, replay once
         await newSession(true);
         flash(ui("restarted", langRef.current));
         return sendTurn(body, true);
@@ -172,7 +179,7 @@ export default function VoiceApp() {
       const r: TurnResult = await res.json();
       setLatency(Math.round(performance.now() - t0));
       sessionId.current = r.sessionId;
-      carry.current = r.carry ?? carry.current;
+      speaker.current?.addUrls(r.audio);
 
       // reply language follows the speaker: sync the picker + voice to what the server chose
       const spoken = r.snapshot.lang;
@@ -186,6 +193,7 @@ export default function VoiceApp() {
       }
       // warm the next questions now, and hold the new text until its voice is ready (≤1.5 s),
       // so words on screen and words in the ear arrive together
+      speaker.current?.addUrls(r.audio);
       speaker.current?.prefetch(r.prefetch ?? [], spoken);
       if (r.say[0]) await speaker.current?.ready(r.say[0].text, spoken);
       if (seq !== turnSeq.current) return; // user already moved on (tapped / spoke again): never talk over them
@@ -350,8 +358,9 @@ export default function VoiceApp() {
     if (sarvam && navigator.canShare) {
       try {
         const spoken = say.filter((s) => s.kind === "readback" || s.kind === "done").map((s) => s.text).join(" ") || text;
-        const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: spoken.slice(0, 1400), lang }) });
-        if (r.ok) {
+        const url = speaker.current?.urlFor(spoken.slice(0, 1400), lang);
+        const r = url ? await fetch(url) : null;
+        if (r?.ok) {
           const file = new File([await r.blob()], `${snap.trackingId}.mp3`, { type: "audio/mpeg" });
           if (navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text });
         }
@@ -650,7 +659,7 @@ export default function VoiceApp() {
                       <Readback snap={snap} playing={mode === "speaking" ? cur?.fieldKey ?? null : null} onReplay={replay} onEdit={edit} />
                     </>
                   )}
-                  {screen === "done" && <DoneScreen snap={snap} carry={carry.current} onShare={share} onFamily={shareFamily} />}
+                  {screen === "done" && <DoneScreen snap={snap} onShare={share} onFamily={shareFamily} />}
                   {screen !== "interview" && agentLine && (
                     <div className={`rounded-3xl px-5 py-4 ${glass}`}>
                       <WordReveal className="text-2xl leading-snug font-semibold" text={agentLine} />

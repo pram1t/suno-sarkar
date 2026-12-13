@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { startSession } from "@/lib/engine/orchestrator";
 import { LANGS, type Lang } from "@/lib/engine/i18n";
-import { exportCarry } from "@/lib/carry";
+import { clientIp, rateLimit } from "@/lib/security/rate-limit";
+import { withAudio } from "@/lib/security/tts-sign";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  if (!(await rateLimit(`session:${clientIp(req)}`, 20, 60))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   let body: { deviceId?: unknown; lang?: unknown; fresh?: unknown };
   try {
     body = await req.json();
@@ -18,5 +20,5 @@ export async function POST(req: Request) {
   }
   // fresh: "start over" — abandon any unfinished form instead of offering to resume it
   const result = await startSession(deviceId, LANGS.includes(lang as Lang) ? (lang as Lang) : "en", fresh === true);
-  return NextResponse.json({ ...result, carry: await exportCarry(result.sessionId) });
+  return NextResponse.json(withAudio(result));
 }

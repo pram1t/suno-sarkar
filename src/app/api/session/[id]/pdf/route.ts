@@ -1,6 +1,5 @@
 import { generateForm } from "@/lib/pdf";
 import { prisma } from "@/lib/db";
-import { restoreCarry } from "@/lib/carry";
 
 export const runtime = "nodejs";
 
@@ -10,11 +9,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return pdfFor(id);
 }
 
-/** Same, but the app sends its session carry, so it works on whichever serverless instance answers. */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+/** Kept for older clients that POST (they used to send a session copy); the shared database makes it unnecessary. */
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const body = await req.json().catch(() => ({}));
-  if (body?.carry) await restoreCarry(body.carry, id).catch((e) => console.error("carry restore failed", e));
   return pdfFor(id);
 }
 

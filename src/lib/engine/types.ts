@@ -143,6 +143,6 @@ export interface TurnResult {
   /** lines worth synthesising ahead of time (next questions), so replies play with no gap */
   prefetch?: string[];
   snapshot: Snapshot;
-  /** signed session copy (see lib/carry.ts); added by the API routes */
-  carry?: string | null;
+  /** signed TTS urls keyed "<lang>|<text>" for every line the client may speak (added by the API routes) */
+  audio?: Record<string, string>;
 }

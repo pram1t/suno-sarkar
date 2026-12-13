@@ -53,6 +53,9 @@ model Session {
   lang       String    @default("hi")
   status     String    @default("active") // active | done | handoff
   state      Json // engine state machine snapshot
+  version    Int       @default(0) // optimistic lock: every committed turn bumps it; stale writers lose
+  lastClientTurnId String? // idempotency: a retried turn (same id) gets the stored reply, not a re-run
+  lastReply  Json?
   trackingId String?   @unique
   shareToken String    @unique
   createdAt  DateTime  @default(now())
@@ -153,4 +156,13 @@ model SmsOutbox {
   sentAt      DateTime?
 
   @@index([to, createdAt])
+}
+
+/// Fixed-window rate limiting shared by every server instance (key = "<route>:<ip>:<window>").
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

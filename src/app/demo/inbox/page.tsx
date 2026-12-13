@@ -22,12 +22,19 @@ const STATUS: Record<string, string> = { sent: "Delivered via Twilio", skipped: 
 
 export default function Inbox() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [locked, setLocked] = useState(false);
   useEffect(() => {
     let alive = true;
+    // OTPs live here: the page needs the demo key (?key=…) on a deployed server
+    const key = new URLSearchParams(location.search).get("key") ?? "";
     const load = () =>
-      fetch("/api/demo/inbox", { cache: "no-store" })
+      fetch(`/api/demo/inbox?key=${encodeURIComponent(key)}`, { cache: "no-store" })
         .then((r) => r.json())
-        .then((j) => alive && setMsgs(j.messages ?? []))
+        .then((j) => {
+          if (!alive) return;
+          setLocked(!!j.locked);
+          setMsgs(j.messages ?? []);
+        })
         .catch(() => {});
     load();
     const t = setInterval(load, 1500);
@@ -49,7 +56,8 @@ export default function Inbox() {
         </div>
         <div className="rounded-[2.2rem] border-4 border-white/15 bg-[#171b38] p-4 shadow-2xl">
           <div className="mx-auto mb-4 h-1.5 w-20 rounded-full bg-white/20" />
-          {msgs.length === 0 && <div className="py-16 text-center text-white/50">No messages yet. Call the helpline.</div>}
+          {locked && <div className="py-16 text-center text-white/60">🔒 Locked. Open this page with the demo key: /demo/inbox?key=…</div>}
+          {!locked && msgs.length === 0 && <div className="py-16 text-center text-white/50">No messages yet. Call the helpline.</div>}
           <ul className="space-y-3">
             <AnimatePresence initial={false}>
               {msgs.map((m) => {

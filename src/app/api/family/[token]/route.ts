@@ -5,47 +5,27 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Family-assisted mode: Server-Sent Events stream of the live Form Mirror (sensitive values masked).
- * Follows the device to its newest session, so a second form in the same sitting keeps streaming.
+ * Family-assisted mode: the live Form Mirror (sensitive values masked), as a cheap pollable snapshot.
+ *
+ * Scaling: viewers poll every ~1.5 s, and the response is CDN-cacheable for 1 s (s-maxage=1 +
+ * stale-while-revalidate), so N relatives watching one form cost ~1 origin query per second in total,
+ * instead of one long-lived connection + one DB query per viewer per second (the old SSE design).
+ * Follows the device to its newest session, so a second form in the same sitting keeps showing.
  */
-export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const first = await prisma.session.findUnique({ where: { shareToken: token } });
+  const first = await prisma.session.findUnique({ where: { shareToken: token }, select: { id: true, deviceId: true, createdAt: true } });
   if (!first) return new Response("not found", { status: 404 });
-
-  const enc = new TextEncoder();
-  let last = "";
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const stream = new ReadableStream({
-    start(controller) {
-      const tick = async () => {
-        try {
-          const latest = await prisma.session.findFirst({
-            where: { deviceId: first.deviceId, createdAt: { gte: first.createdAt } },
-            orderBy: { createdAt: "desc" },
-          });
-          const snap = await snapshot(latest?.id ?? first.id, { family: true });
-          const body = JSON.stringify(snap);
-          if (body !== last) {
-            last = body;
-            controller.enqueue(enc.encode(`data: ${body}\n\n`));
-          } else controller.enqueue(enc.encode(`: ping\n\n`));
-        } catch {
-          /* transient DB error: try again next tick */
-        }
-      };
-      tick();
-      timer = setInterval(tick, 1000);
-      req.signal.addEventListener("abort", () => {
-        clearInterval(timer);
-        try { controller.close(); } catch {}
-      });
-    },
-    cancel() {
-      clearInterval(timer);
-    },
+  const latest = await prisma.session.findFirst({
+    where: { deviceId: first.deviceId, createdAt: { gte: first.createdAt } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, version: true },
   });
-  return new Response(stream, {
-    headers: { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive" },
+  const snap = await snapshot(latest?.id ?? first.id, { family: true });
+  return Response.json(snap, {
+    headers: {
+      etag: `"${latest?.id ?? first.id}-${latest?.version ?? 0}"`,
+      "cache-control": "public, max-age=0, s-maxage=1, stale-while-revalidate=2",
+    },
   });
 }

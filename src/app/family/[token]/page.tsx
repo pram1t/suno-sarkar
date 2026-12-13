@@ -12,11 +12,30 @@ export default function FamilyPage({ params }: { params: Promise<{ token: string
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    const es = new EventSource(`/api/family/${token}`);
-    es.onopen = () => setLive(true);
-    es.onerror = () => setLive(false);
-    es.onmessage = (e) => setSnap(JSON.parse(e.data));
-    return () => es.close();
+    // light polling of a CDN-cached snapshot (scales to any number of viewers per form)
+    let alive = true;
+    let last = "";
+    const load = async () => {
+      try {
+        const r = await fetch(`/api/family/${token}`);
+        if (!alive) return;
+        setLive(r.ok);
+        if (!r.ok) return;
+        const body = await r.text();
+        if (body !== last) {
+          last = body;
+          setSnap(JSON.parse(body));
+        }
+      } catch {
+        if (alive) setLive(false);
+      }
+    };
+    load();
+    const t = setInterval(load, 1500);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, [token]);
 
   return (

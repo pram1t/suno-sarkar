@@ -8,7 +8,7 @@
  * eligibility only from rules files, every value confirmed by voice, only confirmed turns feed the form.
  */
 import { customAlphabet } from "nanoid";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { pick, t, type Lang } from "./i18n";
 import { checkEligibility, nearestScheme } from "./eligibility";
@@ -581,6 +581,15 @@ export interface TurnInput {
   setLang?: Lang;
   /** language the speech recogniser detected for THIS utterance (Sarvam auto-detect) */
   heardLang?: Lang | null;
+  /** client-generated id for this turn: a retry with the same id replays the stored reply */
+  clientTurnId?: string;
+}
+
+/** Another writer committed this session first (two turns raced). The route retries or replays. */
+export class TurnConflict extends Error {
+  constructor(public sessionId: string) {
+    super("session changed underneath this turn");
+  }
 }
 
 /**
@@ -616,7 +625,7 @@ export async function startSession(deviceId: string, lang: Lang = "en", fresh = 
       const lang = resumable.lang as Lang;
       const say: Segment[] = [{ text: t("resume", lang, { scheme: pick(scheme.name, lang) }), kind: "question" }];
       const state: EngineState = { ...st, phase: "resume_offer" };
-      await prisma.session.update({ where: { id: resumable.id }, data: { state: state as unknown as Prisma.InputJsonValue } });
+      await prisma.session.update({ where: { id: resumable.id }, data: { state: state as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
       await prisma.turn.create({ data: { sessionId: resumable.id, agentSaid: say[0].text } });
       return { sessionId: resumable.id, say, expect: "yesno", snapshot: await snapshot(resumable.id) };
     }
@@ -628,13 +637,18 @@ export async function startSession(deviceId: string, lang: Lang = "en", fresh = 
 }
 
 export async function handleTurn(sessionId: string, input: TurnInput): Promise<TurnResult> {
-  const row = await prisma.session.findUniqueOrThrow({ where: { id: sessionId }, include: { _count: { select: { turns: true } } } });
+  const row = await prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+  // idempotency: the same turn retried (double tap, network retry, telephony webhook retry) must not
+  // be applied twice — a duplicate "haan" would otherwise answer the NEXT question.
+  if (input.clientTurnId && row.lastClientTurnId === input.clientTurnId && row.lastReply) {
+    return row.lastReply as unknown as TurnResult; // committed together with the turn, so always this turn's reply
+  }
   const schemes = await loadSchemes();
   const text = (input.text ?? "").trim();
   const conf = typeof input.confidence === "number" && input.confidence > 0 ? input.confidence : null;
 
   // reply in the language the person is speaking — detected every turn, never forced by the picker
-  const lang = chooseLang(row.lang as Lang, row._count.turns === 0, text, input);
+  const lang = chooseLang(row.lang as Lang, row.version === 0, text, input); // version 0 = nothing said yet
 
   const ctx: Ctx = {
     session: { id: row.id, deviceId: row.deviceId, lang, schemeId: row.schemeId, shareToken: row.shareToken, status: row.status, trackingId: row.trackingId },
@@ -723,39 +737,12 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
     }
   }
 
-  // ---- persist: the (possibly new) session row and one turn record
+  // ---- build the reply from memory, then persist atomically and only if nobody else committed
+  // this session meanwhile (optimistic lock). The reply is stored in the same commit for idempotent replay.
   const agentSaid = ctx.say.map((s) => s.text).join(" ");
   const finalId = ctx.session.id;
-  if (finalId !== row.id) {
-    // the old row keeps its own state; record the user's words on it, the agent's reply on the new one
-    await prisma.session.update({ where: { id: row.id }, data: { lang } });
-    await prisma.turn.create({ data: { sessionId: row.id, agentSaid: "(continued in next form)", userSaid: text || null, sttConfidence: conf } });
-  }
-  await prisma.session.update({
-    where: { id: finalId },
-    data: {
-      lang,
-      schemeId: ctx.session.schemeId,
-      status: ctx.session.status === "done" ? "done" : ctx.state.handoff ? "active" : ctx.session.status,
-      trackingId: ctx.session.trackingId,
-      state: ctx.state as unknown as Prisma.InputJsonValue,
-    },
-  });
   const committedField = ctx.committed?.field ?? (ctx.scheme && turnFieldKey ? fieldOf(ctx.scheme, turnFieldKey) : null);
-  await prisma.turn.create({
-    data: {
-      sessionId: finalId,
-      agentSaid,
-      userSaid: finalId === row.id ? text || null : null,
-      sttConfidence: finalId === row.id ? conf : null,
-      fieldId: committedField && ctx.scheme?.fields.some((f) => f.id === committedField.id) ? committedField.id : null,
-      fieldKey: ctx.committed?.field.key ?? turnFieldKey ?? null,
-      value: ctx.committed?.value ?? ctx.state.pending?.value ?? null,
-      confirmed: !!ctx.committed,
-      corrected: !!ctx.committed?.corrected,
-    },
-  });
-
+  const finalStatus = ctx.session.status === "done" ? "done" : ctx.state.handoff ? "active" : ctx.session.status;
   const p = ctx.state.phase;
   const cur = ctx.scheme && fieldOf(ctx.scheme, ctx.state.fieldKey);
   const expect: TurnResult["expect"] =
@@ -774,7 +761,54 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
     if (cur) prefetch.push(pick(cur.plainQuestion, ctx.lang), t("reask", ctx.lang));
     if (upcoming.length === 0) prefetch.push(t("readbackIntro", ctx.lang));
   }
-  return { sessionId: finalId, say: ctx.say, expect, prefetch, snapshot: await snapshot(finalId) };
+  const result: TurnResult = {
+    sessionId: finalId,
+    say: ctx.say,
+    expect,
+    prefetch,
+    snapshot: await buildSnapshot({
+      id: finalId, shareToken: ctx.session.shareToken, schemeId: ctx.session.schemeId, state: ctx.state, lang,
+      status: finalStatus, trackingId: ctx.session.trackingId,
+    }),
+  };
+  const reply = result as unknown as Prisma.InputJsonValue;
+
+  await prisma.$transaction(async (tx) => {
+    const claim = await tx.session.updateMany({
+      where: { id: row.id, version: row.version },
+      data: {
+        version: { increment: 1 },
+        lastClientTurnId: input.clientTurnId ?? null,
+        lastReply: input.clientTurnId ? reply : Prisma.DbNull,
+        ...(finalId === row.id
+          ? { lang, schemeId: ctx.session.schemeId, status: finalStatus, trackingId: ctx.session.trackingId, state: ctx.state as unknown as Prisma.InputJsonValue }
+          : { lang }),
+      },
+    });
+    if (claim.count === 0) throw new TurnConflict(row.id);
+    if (finalId !== row.id) {
+      // a new form row was started this turn: the old row records the user's words, the new one the reply
+      await tx.turn.create({ data: { sessionId: row.id, agentSaid: "(continued in next form)", userSaid: text || null, sttConfidence: conf } });
+      await tx.session.update({
+        where: { id: finalId },
+        data: { lang, schemeId: ctx.session.schemeId, status: finalStatus, trackingId: ctx.session.trackingId, state: ctx.state as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+      });
+    }
+    await tx.turn.create({
+      data: {
+        sessionId: finalId,
+        agentSaid,
+        userSaid: finalId === row.id ? text || null : null,
+        sttConfidence: finalId === row.id ? conf : null,
+        fieldId: committedField && ctx.scheme?.fields.some((f) => f.id === committedField.id) ? committedField.id : null,
+        fieldKey: ctx.committed?.field.key ?? turnFieldKey ?? null,
+        value: ctx.committed?.value ?? ctx.state.pending?.value ?? null,
+        confirmed: !!ctx.committed,
+        corrected: !!ctx.committed?.corrected,
+      },
+    });
+  });
+  return result;
 }
 
 // ---------------------------------------------------------------- documents → form (phone line)
@@ -818,7 +852,7 @@ export async function prefillFromDocuments(sessionId: string, values: Record<str
       readback(ctx);
     }
   } else sayL(ctx, intro);
-  await prisma.session.update({ where: { id: row.id }, data: { state: ctx.state as unknown as Prisma.InputJsonValue } });
+  await prisma.session.update({ where: { id: row.id }, data: { state: ctx.state as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
   await prisma.turn.create({ data: { sessionId: row.id, agentSaid: ctx.say.map((s) => s.text).join(" ") } });
   const cur = ctx.scheme && fieldOf(ctx.scheme, ctx.state.fieldKey);
   const p = ctx.state.phase;
@@ -831,6 +865,13 @@ export async function prefillFromDocuments(sessionId: string, values: Record<str
 
 export async function snapshot(sessionId: string, opts: { family?: boolean } = {}): Promise<Snapshot> {
   const row = await prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
+  return buildSnapshot(row, opts);
+}
+
+type SnapRow = { id: string; shareToken: string; schemeId: string | null; state: unknown; lang: string; status: string; trackingId: string | null };
+
+/** The UI/family view of a session, built from a row already in memory (no extra DB read on the hot path). */
+async function buildSnapshot(row: SnapRow, opts: { family?: boolean } = {}): Promise<Snapshot> {
   const schemes = await loadSchemes();
   const scheme = schemes.find((s) => s.id === row.schemeId) ?? null;
   const st = { ...emptyState(), ...(row.state as unknown as EngineState) };
