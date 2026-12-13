@@ -119,6 +119,12 @@ export const PHONE = L({
     ta: "உங்கள் {scheme} படிவம் பாதியில் உள்ளது. அங்கிருந்து தொடரலாமா? ஆம் என்றால் ஒன்று, இல்லை என்றால் இரண்டு.",
     od: "ଆପଣଙ୍କ {scheme} ଫର୍ମ ଅଧା ଅଛି। ସେଠାରୁ ଆଗକୁ ବଢ଼ିବା? ହଁ ପାଇଁ ଏକ, ନା ପାଇଁ ଦୁଇ।",
   },
+  welcomeDone: {
+    hi: "नमस्ते! आपका {scheme} का आवेदन पूरा हो चुका है, ट्रैकिंग नंबर {tracking}। आज मैं आपकी क्या मदद करूँ?",
+    en: "Namaste! Your {scheme} application is complete, tracking number {tracking}. How can I help you today?",
+    ta: "வணக்கம்! உங்கள் {scheme} விண்ணப்பம் முடிந்துவிட்டது, கண்காணிப்பு எண் {tracking}. இன்று எப்படி உதவலாம்?",
+    od: "ନମସ୍କାର! ଆପଣଙ୍କ {scheme} ଆବେଦନ ସମ୍ପୂର୍ଣ୍ଣ, ଟ୍ରାକିଂ ନମ୍ବର {tracking}। ଆଜି କିପରି ସାହାଯ୍ୟ କରିବି?",
+  },
   otpExpired: {
     hi: "यह ओटीपी पुराना हो गया है। नया ओटीपी भेज दूँ? नए के लिए एक दबाइए, या बिना कागज़ों के सवालों से फ़ॉर्म भरने के लिए दो।",
     en: "That OTP has expired. Shall I send a new one? Press one for a new OTP, or two to continue with questions instead.",

@@ -91,6 +91,8 @@ export interface EngineState {
   editing?: string;
   /** values from consented documents that must be confirmed as still current (e.g. address) when reached */
   suggested?: Record<string, string>;
+  /** a corrected value said during the read-back before naming the section ("no, it's 5 lakh") */
+  stashed?: string;
 }
 
 export interface EligibilityResult {

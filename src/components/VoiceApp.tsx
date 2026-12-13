@@ -701,7 +701,16 @@ export default function VoiceApp() {
                   {screen === "readback" && (
                     <>
                       {snap.eligibility && snap.eligibility.status !== "ineligible" && <EligibilityCard snap={snap} />}
-                      <Readback snap={snap} playing={mode === "speaking" ? cur?.fieldKey ?? null : null} onReplay={replay} onEdit={edit} />
+                      <Readback
+                        snap={snap}
+                        playing={mode === "speaking" ? cur?.fieldKey ?? null : null}
+                        onReplay={replay}
+                        onEdit={edit}
+                        onType={(key, value) => {
+                          stopAll();
+                          sendTurn({ editKey: key, text: value, confidence: 1 });
+                        }}
+                      />
                     </>
                   )}
                   {screen === "done" && <DoneScreen snap={snap} onShare={share} onFamily={shareFamily} />}

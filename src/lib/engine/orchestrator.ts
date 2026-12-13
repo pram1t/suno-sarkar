@@ -272,7 +272,11 @@ async function commit(ctx: Ctx, f: FieldDef, value: string, corrected: boolean) 
   if (!verdict(ctx, false)) return offerNearest(ctx);
   if (ctx.state.returnToReadback) {
     ctx.state.eligibility = checkEligibility(ctx.scheme!, ctx.state.values, ctx.lang);
-    return readback(ctx);
+    ctx.state.phase = "readback";
+    ctx.state.fieldKey = undefined;
+    ctx.state.returnToReadback = false;
+    sayL(ctx, t("updated", ctx.lang, { label: pick(f.spokenLabel, ctx.lang), value: spokenValue(f, value, ctx.lang) }), "readback", f.key);
+    return sayL(ctx, t("readbackAskShort", ctx.lang), "question");
   }
   askNextField(ctx);
 }
@@ -326,11 +330,10 @@ async function onAsk(ctx: Ctx, text: string, conf: number | null) {
       else if (a.range) sayL(ctx, t("amountUpper", ctx.lang));
     }
   }
-  const st = ctx.state;
-  const lowConfidence = conf !== null && conf < threshold();
-  ctx.state.pending = { value, lowConfidence, corrected: st.editing === f.key };
-  ctx.state.phase = "confirm";
-  sayConfirm(ctx, f, value, lowConfidence);
+  // taken as said — no "is that right?" after every answer. Everything is read back once at the end,
+  // where the person can interrupt and correct any field.
+  void conf;
+  return commit(ctx, f, value, ctx.state.editing === f.key);
 }
 
 async function onConfirm(ctx: Ctx, text: string, conf: number | null) {
@@ -367,18 +370,37 @@ async function onConfirm(ctx: Ctx, text: string, conf: number | null) {
   sayConfirm(ctx, f, pending.value, pending.lowConfidence);
 }
 
+/** "no, it's 5 lakh" / "nahi, Ramesh Kumar" — a value said without naming the section */
+function looksLikeAValue(text: string): boolean {
+  if (wantsChange(text) && parseNumber(text) === null) return false; // "galat hai", "change it"
+  const rest = cleanText(stripYesNo(text));
+  return parseNumber(text) !== null || rest.split(/\s+/).filter(Boolean).length >= 2;
+}
+
 async function onReadback(ctx: Ctx, text: string) {
   const s = ctx.scheme!;
   const target = matchFieldAlias(text, s.fields);
   if (target) return editField(ctx, target);
   const yn = detectYesNo(text);
   if (yn === "yes" && !wantsChange(text)) return finishForm(ctx);
+  ctx.state.stashed = looksLikeAValue(text) ? stripYesNo(text) : undefined;
   ctx.state.phase = "pick_field";
   sayL(ctx, t("whichField", ctx.lang), "question");
 }
 
 async function onPickField(ctx: Ctx, text: string) {
   const target = matchFieldAlias(text, ctx.scheme!.fields);
+  // they already said the right value before naming the section: apply it straight away
+  const stashed = ctx.state.stashed;
+  ctx.state.stashed = undefined;
+  if (target && stashed) {
+    const v = await extractValue(target, stashed);
+    if (v !== null) {
+      ctx.state.returnToReadback = true;
+      ctx.state.editing = target.key;
+      return commit(ctx, target, v, true);
+    }
+  }
   if (target) return editField(ctx, target);
   if (detectYesNo(text) === "yes" && !wantsChange(text)) return finishForm(ctx); // "nahi, sab sahi hai" style
   if (fail(ctx, "__pick") >= MAX_FAILS) {
@@ -654,8 +676,8 @@ export async function startSession(deviceId: string, lang: Lang = "en", fresh = 
   });
   if (resumable) {
     const st = resumable.state as unknown as EngineState;
-    const anyConfirmed = Object.values(st.values ?? {}).some((v) => v.confirmed);
-    if (anyConfirmed && st.phase !== "another" && st.phase !== "closed") {
+    // any unfinished form is offered back — even one that only got as far as the eligibility step
+    if (st.phase !== "another" && st.phase !== "closed" && st.phase !== "intent") {
       const schemes = await loadSchemes();
       const scheme = schemes.find((s) => s.id === resumable.schemeId)!;
       const lang = resumable.lang as Lang;
@@ -714,6 +736,11 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
     repeatPrompt();
   } else if (editTarget) {
     editField(ctx, editTarget);
+    if (text) {
+      // a typed correction from the read-back screen: apply it directly, no spoken question first
+      ctx.say = [];
+      await onAsk(ctx, text, 1);
+    }
   } else if (!text) {
     // nothing usable heard: repeat the current question (short)
     if (!input.noisy) sayL(ctx, t("notUnderstood", lang));

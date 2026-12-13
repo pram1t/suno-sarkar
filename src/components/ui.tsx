@@ -30,6 +30,7 @@ const UI = {
   done: { en: "Your form is ready", hi: "फ़ॉर्म तैयार है", ta: "படிவம் தயார்", od: "ଫର୍ମ ପ୍ରସ୍ତୁତ" },
   tracking: { en: "Tracking number", hi: "ट्रैकिंग नंबर", ta: "கண்காணிப்பு எண்", od: "ଟ୍ରାକିଂ ନମ୍ବର" },
   whatsapp: { en: "Send on WhatsApp", hi: "WhatsApp पर भेजें", ta: "வாட்ஸ்அப்பில் அனுப்பு", od: "ହ୍ୱାଟସଆପରେ ପଠାନ୍ତୁ" },
+  typeIt: { en: "Type the correction", hi: "लिखकर सुधारें", ta: "தட்டச்சு செய்து திருத்து", od: "ଲେଖି ସଂଶୋଧନ" },
   carry: { en: "Carry these to the bank / CSC", hi: "बैंक / CSC पर ये साथ ले जाएँ", ta: "வங்கி / CSC க்கு இவற்றை எடுத்துச் செல்லுங்கள்", od: "ବ୍ୟାଙ୍କ / CSC କୁ ଏଗୁଡ଼ିକ ନିଅନ୍ତୁ" },
   thisForm: { en: "this form (PDF or the SMS)", hi: "यह फ़ॉर्म (PDF या SMS)", ta: "இந்த படிவம் (PDF அல்லது SMS)", od: "ଏହି ଫର୍ମ (PDF କିମ୍ବା SMS)" },
   pdf: { en: "Open PDF", hi: "PDF खोलें", ta: "PDF திற", od: "PDF ଖୋଲନ୍ତୁ" },
@@ -471,8 +472,22 @@ export function EligibilityCard({ snap }: { snap: Snapshot }) {
 
 // ------------------------------------------------------------------ Read-back list
 
-export function Readback({ snap, playing, onReplay, onEdit }: { snap: Snapshot; playing: string | null; onReplay: (key: string) => void; onEdit: (key: string) => void }) {
+export function Readback({ snap, playing, onReplay, onEdit, onType }: {
+  snap: Snapshot;
+  playing: string | null;
+  onReplay: (key: string) => void;
+  onEdit: (key: string) => void;
+  /** typed correction (no voice needed) */
+  onType?: (key: string, value: string) => void;
+}) {
   const lang = snap.lang;
+  const [typing, setTyping] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const save = (key: string) => {
+    if (draft.trim() && onType) onType(key, draft.trim());
+    setTyping(null);
+    setDraft("");
+  };
   return (
     <div className={`overflow-hidden rounded-3xl ${glass}`}>
       <div className="flex items-center gap-2 border-b border-line/70 px-5 py-4 text-xl font-extrabold">
@@ -500,13 +515,55 @@ export function Readback({ snap, playing, onReplay, onEdit }: { snap: Snapshot; 
                     </span>
                   )}
                 </div>
-                <div className="text-xl font-semibold break-words">{f.status === "help" ? ui("helper", lang) : f.display ?? "—"}</div>
+                <AnimatePresence mode="wait" initial={false}>
+                  {typing === f.key ? (
+                    <motion.form
+                      key="input"
+                      className="mt-1 flex gap-2"
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        save(f.key);
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => e.key === "Escape" && setTyping(null)}
+                        inputMode={f.type === "digits" || f.type === "number" || f.type === "currency" ? "numeric" : "text"}
+                        className="h-12 min-w-0 flex-1 rounded-xl border-2 border-indigo/40 bg-white px-3 text-xl font-semibold outline-none focus:border-indigo"
+                        placeholder={f.display ?? ""}
+                      />
+                      <Press className="h-12 rounded-xl bg-leaf px-4 text-lg font-bold text-white">✓</Press>
+                    </motion.form>
+                  ) : (
+                    <motion.div key="value" className="text-xl font-semibold break-words" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      {f.status === "help" ? ui("helper", lang) : f.display ?? "—"}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
               <Press onClick={() => onReplay(f.key)} className="h-12 w-12 rounded-full bg-indigo-soft text-xl text-indigo" aria-label={ui("replay", lang)}>
                 ▶
               </Press>
+              {onType && typing !== f.key && (
+                <Press
+                  onClick={() => {
+                    setTyping(f.key);
+                    setDraft(f.value ?? "");
+                  }}
+                  className="h-12 w-12 rounded-full bg-saffron/15 text-xl text-saffron-deep"
+                  aria-label={ui("typeIt", lang)}
+                  title={ui("typeIt", lang)}
+                >
+                  ✏️
+                </Press>
+              )}
               <Press onClick={() => onEdit(f.key)} className="h-12 rounded-full border-2 border-saffron px-4 text-base font-semibold text-saffron-deep">
-                {ui("edit", lang)}
+                🎙️ {ui("edit", lang)}
               </Press>
             </motion.li>
           );

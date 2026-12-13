@@ -92,24 +92,21 @@ async function main() {
   check("aadhaar document keeps only the last 4 digits", docs.every((d) => !JSON.stringify(d.data).match(/\d{12}/)), JSON.stringify(docs.map((d) => d.data)));
 
   r = await say("Ramesh Kumar");
-  check("name read back with keypad hint", /Ramesh Kumar/.test(r.said) && /एक/.test(r.said), r.said);
-  r = await press("1");
-  check("Aadhaar address read back: still current?", next === "addr_check" && /आधार में आपका पता/.test(r.said), r.said);
+  check("name taken as said — no 'is that right?', straight to the Aadhaar address check", next === "addr_check" && /आधार में आपका पता/.test(r.said) && !/सही है\?/.test(r.said.split("आधार")[0]), r.said);
   r = await press("1");
   check("yes → address kept, form moves on", next === "engine" && /यही पता/.test(r.said) && /काम/.test(r.said), r.said);
   await say("kirana ki dukaan");
-  await press("1");
   r = await say("bees hazaar roz");
   check("'20 thousand a day' → yearly (×365 = 73 lakh), said out loud", /73 लाख/.test(r.said) && /पूरे साल/.test(r.said), r.said);
-  await press("1");
   r = await say("das se pachas hazaar");
-  check("a range → its upper bound (50 thousand)", /50 हज़ार/.test(r.said) && /ऊपर वाली/.test(r.said), r.said);
-  r = await press("1");
+  check("a range → its upper bound (50 thousand), next question", /ऊपर वाली/.test(r.said) && /बकाया/.test(r.said), r.said);
   check("yes/no form question offers keypad 1/2", /बकाया/.test(r.said) && /दो/.test(r.said), r.said);
   r = await press("2");
-  check("keypad 2 answers 'no'", /नहीं — सही है/.test(r.said), r.said);
-  r = await press("1");
-  check("eligible verdict + full read-back", /योग्य/.test(r.said) && /पढ़कर/.test(r.said), r.said.slice(0, 120));
+  check("keypad 2 answers 'no' → eligible verdict + full read-back", /योग्य/.test(r.said) && /पढ़कर/.test(r.said) && /50 हज़ार/.test(r.said) && /73 लाख/.test(r.said), r.said.slice(0, 160));
+  r = await say("nahi, ek lakh");
+  check("read-back: a value without the section → 'which one?'", /कौन सी/.test(r.said), r.said);
+  r = await say("loan ki rakam");
+  check("…then applied directly: 'Updated … anything else?'", /बदल दिया/.test(r.said) && /1 लाख/.test(r.said) && /और कुछ/.test(r.said), r.said);
   r = await say("sab sahi hai");
   const conf = await lastSms("confirmation");
   check("form done: tracking number spoken", /ट्रैकिंग/.test(r.said), r.said);
@@ -118,6 +115,9 @@ async function main() {
     !!conf && /SS-MUD-/.test(conf.body) && /JS\/MUDRA\/\d{4}\/\d{6}/.test(conf.body) && /डिजिलॉकर/.test(conf.body) && /\/pdf/.test(conf.body), String(conf?.body));
   r = await press("2");
   check("no other form → goodbye + hang up", r.hungUp, r.said);
+  r = await call();
+  r = await press("1");
+  check("next call after finishing: 'your application is complete, tracking …'", /पूरा हो चुका/.test(r.said) && /ट्रैकिंग/.test(r.said), r.said);
 
   console.log("Phone line — Aadhaar not linked (manual path)");
   phone2 = phone.replace(/\d{3}$/, "777");

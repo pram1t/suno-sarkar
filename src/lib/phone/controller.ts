@@ -137,8 +137,18 @@ async function beginEngine(caller: Caller): Promise<Response> {
   await prisma.session.update({ where: { id: r0.sessionId }, data: { channel: "phone", lang } });
   const r = r0.snapshot.lang === lang ? r0 : { ...r0, say: r0.say.length ? [{ text: pl("resumeShort", lang, { scheme: r0.snapshot.scheme?.name ?? "" }), kind: "question" as const }] : [] };
   await setStage(caller, "engine", { expect: px(r), silences: 0 }, { sessionId: r.sessionId });
-  // an unfinished form → the engine offers to resume it; otherwise a fresh hello
-  const text = r.say.length ? withKeypadHint(joinSay(r), px(r), lang) : pl("hello", lang);
+  // an unfinished form → offer to resume it; a finished one → say so; otherwise a fresh hello
+  let text = r.say.length ? withKeypadHint(joinSay(r), px(r), lang) : pl("hello", lang);
+  if (!r.say.length) {
+    const done = await prisma.session.findFirst({
+      where: { deviceId: `tel:${caller.phone}`, status: "done", trackingId: { not: null }, updatedAt: { gte: new Date(Date.now() - 30 * 864e5) } },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (done) {
+      const s = await snapshot(done.id);
+      text = pl("welcomeDone", lang, { scheme: s.scheme?.name ?? "", tracking: (done.trackingId ?? "").split("-").pop()!.split("").join(" ") });
+    }
+  }
   return ask(text, lang, "engine");
 }
 
@@ -203,8 +213,7 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
       const addr = sd(caller).addrSuggest;
       if (yn === "yes" && addr && caller.sessionId) {
         const base = { confidence: 1, lang: null, heardLang: lang, noisy: false } as const;
-        await handleTurn(caller.sessionId, { ...base, text: addr }); // value → read-back phase
-        const r = await handleTurn(caller.sessionId, { ...base, text: "yes" }); // confirmed → next question
+        const r = await handleTurn(caller.sessionId, { ...base, text: addr }); // taken as said → next question
         await setStage(caller, "engine", { addrSuggest: undefined, expect: px(r) });
         return engineReply(caller, r, ev, pl("addrKept", lang));
       }

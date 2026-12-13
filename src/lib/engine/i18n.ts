@@ -148,6 +148,18 @@ const PHRASES = {
     ta: "ஆதாரில் உங்கள் {label}: {value}. இது இன்னும் சரியானதா?",
     od: "ଆଧାରରେ ଆପଣଙ୍କ {label}: {value}। ଏହା ଏବେ ବି ଠିକ କି?",
   },
+  updated: {
+    en: "Updated. {label}: {value}.",
+    hi: "बदल दिया। {label}: {value}।",
+    ta: "மாற்றிவிட்டேன். {label}: {value}.",
+    od: "ବଦଳାଇଦେଲି। {label}: {value}।",
+  },
+  readbackAskShort: {
+    en: "Anything else to change? If everything is correct, say yes.",
+    hi: "और कुछ बदलना है? सब सही हो तो हाँ बोलिए।",
+    ta: "வேறு ஏதாவது மாற்ற வேண்டுமா? எல்லாம் சரி என்றால் ஆம் என்று சொல்லுங்கள்.",
+    od: "ଆଉ କିଛି ବଦଳାଇବେ? ସବୁ ଠିକ ହେଲେ ହଁ କୁହନ୍ତୁ।",
+  },
   readbackIntro: {
     en: "Now I'll read the whole form back to you.",
     hi: "अब मैं पूरा फ़ॉर्म पढ़कर सुनाती हूँ।",

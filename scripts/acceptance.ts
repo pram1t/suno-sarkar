@@ -47,20 +47,21 @@ async function main() {
   console.log("\n=== 1. MUDRA happy path with correction, code-mix, barge-in ===");
   const r = await convo(dev, [
     "Mudra loan ka form bharna hai",
-    "मेरा नाम सुनीता देवी है", "हाँ",
-    "बावन साल", "haan ji",
-    "nau aath saat chhe paanch chaar teen do ek shunya", "हाँ",
-    "Kankarbagh, Patna, Bihar", "हाँ",
-    "hamar kirana ki dukaan hai", "हाँ",
+    // answers are taken as said — no "is that right?" after each one
+    "मेरा नाम सुनीता देवी है",
+    "बावन साल",
+    "nau aath saat chhe paanch chaar teen do ek shunya",
+    "Kankarbagh, Patna, Bihar",
+    "hamar kirana ki dukaan hai",
     "saal ka teen lakh ka bikri hota hai", // code-mixed Bhojpuri/Hindi
-    "nahi, paanch lakh", // correction
-    "हाँ",
-    "do lakh pachas hazaar", "हाँ",
-    "नहीं गलत, पीछे वाला बदलो", // barge-in: go back to loan amount
-    "दो लाख", "हाँ",
-    "नहीं", "हाँ",
-    "State Bank Kankarbagh", "हाँ",
-    "1 2 3 4 5 6 7 8 9 0 1 2", "हाँ",
+    "do lakh pachas hazaar",
+    "नहीं",
+    "State Bank Kankarbagh",
+    "1 2 3 4 5 6 7 8 9 0 1 2", // → the whole form is read back
+    "nahi, paanch lakh", // correction said without the section → "which one?"
+    "saal ka vyapaar", // → applied straight away
+    "loan ki rakam galat hai", // names the section → asked again
+    "दो लाख",
     "हाँ सब सही है",
   ]);
   const snap = r.snapshot;
@@ -84,8 +85,8 @@ async function main() {
   console.log("\n=== 2. PM-Kisan ineligible -> nearest scheme, shared fields reused ===");
   const r2 = await convo("test2-" + Date.now(), [
     "किसान सम्मान निधि का फॉर्म भरना है",
-    "रमेश कुमार", "हाँ",
-    "नहीं", "हाँ", // no land -> ineligible immediately
+    "रमेश कुमार",
+    "नहीं", // no land -> ineligible immediately
     "हाँ", // accept suggestion
   ]);
   check(r2.snapshot.scheme?.code === "MUDRA", "switched to suggested MUDRA");
@@ -100,27 +101,27 @@ async function main() {
   );
   const r4 = await convo("test4-" + Date.now(), ["எனக்கு விதவை ஓய்வூதியம் வேண்டும்", { text: "லட்சுமி", confidence: 0.6 }]);
   check(r4.snapshot.lang === "ta", "Tamil detected from first utterance");
-  check(r4.say[0].text.includes("சொன்னீர்களா"), "low confidence -> yes/no repair question");
+  check(r4.snapshot.phase === "ask" && r4.snapshot.currentFieldKey !== "name", "answers are taken as said (no per-field 'is that right?')");
 
   console.log("\n=== 4. Two failed repairs -> helper handoff, never trapped ===");
-  const r5 = await convo("test5-" + Date.now(), ["mudra loan", "सुनीता", "हाँ", "पता नहीं", "कुछ नहीं", "हम्म"]);
+  const r5 = await convo("test5-" + Date.now(), ["mudra loan", "सुनीता", "पता नहीं", "कुछ नहीं", "हम्म"]);
   check(r5.snapshot.handoff && r5.snapshot.currentFieldKey === "mobile", `handoff after repeated failures, moved on (now ${r5.snapshot.currentFieldKey})`);
 
   console.log("\n=== 5. Resume an interrupted session ===");
   const devR = "test6-" + Date.now();
-  await convo(devR, ["mudra loan chahiye", "सुनीता", "हाँ"]);
+  await convo(devR, ["mudra loan chahiye", "सुनीता"]);
   const resumed = await startSession(devR, "hi");
   check(resumed.say[0]?.text.includes("आधा बचा"), "returning user hears one-line resume");
   const cont = await handleTurn(resumed.sessionId, { text: "हाँ" });
   check(cont.snapshot.currentFieldKey === "age", "resume continues at the next unanswered field");
 
   console.log("\n=== 6. English default + switching language mid-form ===");
-  const r6 = await convo("test7-" + Date.now(), ["I want to fill the mudra loan form", "My name is Sunita Devi", "yes", "fifty two"], "en");
+  const r6 = await convo("test7-" + Date.now(), ["I want to fill the mudra loan form", "My name is Sunita Devi", "fifty two"], "en");
   check(r6.snapshot.scheme?.code === "MUDRA" && r6.snapshot.lang === "en", "English session classified MUDRA");
-  check(r6.say[0].text.includes("Is that right"), `English confirm prompt (got: ${r6.say[0].text})`);
+  check(r6.snapshot.currentFieldKey === "mobile" && /mobile/i.test(r6.say[0].text), `English: age taken as said, next question asked (got: ${r6.say[0].text})`);
   check(r6.snapshot.fields.find((f) => f.key === "name")?.value === "Sunita Devi", "English filler stripped from name");
   const sw = await handleTurn(r6.sessionId, { text: "", setLang: "hi" });
-  check(sw.snapshot.lang === "hi" && sw.say[0].text.includes("सही है"), `switch to Hindi repeats the pending confirm (got: ${sw.say[0]?.text})`);
+  check(sw.snapshot.lang === "hi" && sw.say[0].text.includes("मोबाइल"), `picker switch to Hindi repeats the current question in Hindi (got: ${sw.say[0]?.text})`);
   const r7 = await convo("test8-" + Date.now(), ["मुद्रा लोन चाहिए"], "en");
   check(r7.snapshot.lang === "hi", "Devanagari first utterance overrides the English default");
 
