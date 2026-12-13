@@ -8,7 +8,28 @@ Seeded schemes: **PM MUDRA loan**, **PM-KISAN**, **Widow pension (IGNWPS)**. Eac
 
 **Not just form-filling.** Describe your situation ("kheti ke liye paisa chahiye, kya karein?") and it answers like a neutral advisor, using only the verified scheme facts. It mentions every relevant option and offers to fill a form only when one fits. Questions asked mid-form ("ye kyun pooch rahe ho?") get an answer, and then the form question is asked again.
 
-Live demo: **https://sunosarkar.vercel.app**
+**No smartphone? Just call.** A phone helpline runs the same engine for people with a basic keypad phone: speak or press keys, hang up to read an OTP, call back and it remembers you, fetches only the documents your form needs, and texts you the tracking number and what to carry.
+
+Live demo: **https://sunosarkar.vercel.app** · Helpline (trial, verified callers only): **+1 920 891 4080** · SMS shown live at **/demo/inbox**
+
+## The phone helpline (for feature phones)
+
+```
+call ─► language menu (1 Hindi · 2 English · 3 Tamil) ─► "what do you need?" ─► same engine as the app
+     ─► form starts ─► "this form needs Aadhaar + passbook — fetch them? press 1"
+     ─► OTP by SMS ─► "hang up, read the SMS, call me back"                       [call ends]
+call back ─► recognised by caller ID ─► "say or type the OTP" ─► only the scheme's documents
+     fetched ─► 5 fields filled ─► remaining questions (speech, or keypad: 1 = yes, 2 = no, digits + #)
+     ─► eligibility ─► read-back ─► tracking id ─► SMS: tracking, application ref, papers to carry, PDF link
+```
+
+- **Stateless webhooks, memory in Postgres.** Twilio calls `/api/voice/incoming` and `/api/voice/turn`; every step reads and writes `Caller` / `Session` rows keyed by caller ID, so any server instance can answer any step, and a caller who hangs up continues exactly where they were.
+- **Consent by OTP.** 6 digits, 10 minutes, 3 attempts, single use, stored only as a keyed hash (`src/lib/phone/otp.ts`).
+- **Data minimisation.** Each scheme declares the documents it needs (`src/lib/engine/docs-meta.ts`); only those are fetched and only the needed fields taken. Aadhaar is kept as the last 4 digits in the document record and printed masked on the PDF.
+- **Document source is a DEMO** (synthetic, deterministic per caller, stored with `demo = true`). The production path is a DigiLocker requester integration (consent flow on DigiLocker, documents from the issuing department).
+- **SMS through a transactional outbox** (`SmsOutbox`): written first, then sent via Twilio, so nothing is lost if the provider is down. `/demo/inbox` shows them on screen, which matters in India where SMS routes need DLT registration.
+- **Twilio signature validation** on every webhook; unsigned requests get 403.
+- **The application reference in the SMS is a demo** (`JS/MUDRA/2026/123456` style). Filing on the portal is done by the CSC / bank operator, who scans the QR on the PDF; for MUDRA, JanSamarth supports this "assisted mode" for business correspondents and assisted partners.
 
 ## Run it: one command, no keys needed
 
@@ -16,7 +37,8 @@ Live demo: **https://sunosarkar.vercel.app**
 docker compose up --build      # http://localhost:3000
 ```
 
-- **It starts with no `.env` and no API keys.** The SQLite database (schemes and rules) is created and seeded inside the image.
+- **It starts with no `.env` and no API keys.** Compose runs its own Postgres; the schema and scheme rules are applied and seeded when the app container starts.
+- **Without Twilio keys** the phone line is simply off (the SMS still appear on `/demo/inbox`). With `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMBER`, point the number's voice webhook at `https://<your-host>/api/voice/incoming`.
 - **Without `SARVAM_API_KEY`:** the app shows a "key not set" note and uses the browser's built-in voice (Chrome desktop or Android). Form-filling, eligibility checks and the PDF all still work.
 - **With the key:** you get Sarvam Indic speech-to-text and text-to-speech, automatic language detection, and the consult and transliteration features. Run `SARVAM_API_KEY=sk_... docker compose up --build`, or put the key in a `.env` file next to `docker-compose.yml`. See `.env.example`.
 
@@ -24,13 +46,13 @@ docker compose up --build      # http://localhost:3000
 
 ```bash
 npm install
-cp .env.example .env          # optional: add SARVAM_API_KEY
-npm run setup                 # prisma db push + seed (SQLite file prisma/suno.db)
+cp .env.example .env          # set DATABASE_URL/DIRECT_URL to any Postgres; optional: SARVAM_API_KEY, TWILIO_*
+npm run setup                 # prisma db push + seed
 npm run dev                   # http://localhost:3100
 ```
 
 - **Typing instead of speaking:** open `http://localhost:3100/?debug=1` to get a text box that sends utterances as if they were spoken.
-- **Headless acceptance test:** `npx tsx scripts/acceptance.ts` runs spec §10 and the edge cases (34 checks): corrections, barge-in, ineligible→nearest scheme, resume, consult, and language switching.
+- **Tests:** `npm test` runs both headless suites: `scripts/acceptance.ts` (34 checks: spec §10, corrections, barge-in, ineligible→nearest scheme, resume, consult, language switching) and `scripts/phone-acceptance.ts` (21 checks: a whole phone call including hang-up, call-back memory, OTP, document prefill, keypad answers and the confirmation SMS).
 
 ### Adding the Sarvam key
 
@@ -79,7 +101,6 @@ family view ◄─ SSE /api/family/:token (live Form Mirror, sensitive values ma
 
 ### Where it differs from the build spec (on purpose, for the hackathon)
 
-- **SQLite instead of Postgres.** One file, zero setup; on Vercel it lives in per-instance /tmp (sessions can reset). Swap the Prisma provider back to `postgresql` for a real pilot.
 - **HTTP + SSE instead of WebSocket.** Next.js route handlers can't host a WebSocket without a custom server. Add a `ws` server if you move to Sarvam's streaming STT.
 - **Tailwind + Motion components instead of the shadcn CLI.**
 - **The PDF is drawn by us, not filled into the official PDF.** When you have the official fillable PDF, use `form.getTextField(...)` instead.
@@ -89,9 +110,19 @@ family view ◄─ SSE /api/family/:token (live Form Mirror, sensitive values ma
 
 - Have native speakers review the **Tamil and Odia** wording.
 - Re-check every rule against the current circulars. Each scheme file has a `source` note.
-- Aadhaar and account numbers are stored in plain text in the SQLite file in this prototype. Encrypt them at rest, or keep them on the device.
+- Aadhaar and account numbers in the form state are stored in plain text in Postgres in this prototype. Encrypt them at rest (or tokenise), and register SMS templates on DLT for Indian delivery.
+- Replace the demo document source with a DigiLocker requester integration, and the demo application ref with the operator entering the real portal reference.
 
 ## Demo script (about 3 minutes)
+
+**Phone (feature-phone user):** call the helpline from a verified phone, keep `/demo/inbox` on the big screen.
+1. Press 1 (Hindi). Say *"mujhe dukaan ke liye loan chahiye."* It explains MUDRA neutrally and offers the form; say *"haan."*
+2. It names the papers the form needs and offers to fetch them; press 1. The OTP SMS appears; it asks you to hang up and call back.
+3. Call back. It greets you, says where your form is, and asks for the OTP. Type it. *"Aadhaar and passbook fetched, 5 details filled."*
+4. Answer the rest by voice; press 1/2 for yes/no. Hear the eligibility verdict, the read-back and the tracking number; the confirmation SMS lands on screen.
+5. Open the PDF from the SMS link: checklist of papers to carry, Aadhaar masked, QR for the CSC operator.
+
+**Smartphone (web app):**
 
 1. Tap the mic and say *"Mudra loan ka form bharna hai."*
 2. Mix languages on purpose: *"saal ka teen lakh ka bikri hota hai."*

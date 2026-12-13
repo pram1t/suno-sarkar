@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FieldView, Snapshot } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
 import { CountUp, DrawCheck, Press } from "./fx";
+import { DOC_NAME, SCHEME_DOCS } from "@/lib/engine/docs-meta";
 
 // ------------------------------------------------------------------ on-screen (non-spoken) labels
 
@@ -29,6 +30,8 @@ const UI = {
   done: { en: "Your form is ready", hi: "फ़ॉर्म तैयार है", ta: "படிவம் தயார்", od: "ଫର୍ମ ପ୍ରସ୍ତୁତ" },
   tracking: { en: "Tracking number", hi: "ट्रैकिंग नंबर", ta: "கண்காணிப்பு எண்", od: "ଟ୍ରାକିଂ ନମ୍ବର" },
   whatsapp: { en: "Send on WhatsApp", hi: "WhatsApp पर भेजें", ta: "வாட்ஸ்அப்பில் அனுப்பு", od: "ହ୍ୱାଟସଆପରେ ପଠାନ୍ତୁ" },
+  carry: { en: "Carry these to the bank / CSC", hi: "बैंक / CSC पर ये साथ ले जाएँ", ta: "வங்கி / CSC க்கு இவற்றை எடுத்துச் செல்லுங்கள்", od: "ବ୍ୟାଙ୍କ / CSC କୁ ଏଗୁଡ଼ିକ ନିଅନ୍ତୁ" },
+  thisForm: { en: "this form (PDF or the SMS)", hi: "यह फ़ॉर्म (PDF या SMS)", ta: "இந்த படிவம் (PDF அல்லது SMS)", od: "ଏହି ଫର୍ମ (PDF କିମ୍ବା SMS)" },
   pdf: { en: "Open PDF", hi: "PDF खोलें", ta: "PDF திற", od: "PDF ଖୋଲନ୍ତୁ" },
   family: { en: "Show family live", hi: "परिवार को लाइव दिखाएँ", ta: "குடும்பத்திற்கு நேரலையில் காட்டு", od: "ପରିବାରକୁ ଲାଇଭ ଦେଖାନ୍ତୁ" },
   signNote: { en: "Sign or add your thumbprint yourself", hi: "दस्तख़त / अँगूठा आप ख़ुद लगाएँ", ta: "கையெழுத்தை நீங்களே இடுங்கள்", od: "ଦସ୍ତଖତ ଆପଣ ନିଜେ କରନ୍ତୁ" },
@@ -493,6 +496,24 @@ export function DoneScreen({ snap, carry, onShare, onFamily }: { snap: Snapshot;
             </motion.span>
           ))}
         </div>
+      </motion.div>
+      {/* what to carry: the #1 reason applications bounce at the counter is a missing paper */}
+      <motion.div className={`rounded-3xl p-5 ${glass}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, ...spring }}>
+        <div className="mb-3 text-lg font-bold">📎 {ui("carry", lang)}</div>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {[...(SCHEME_DOCS[snap.scheme?.code ?? ""] ?? []).map((d) => DOC_NAME[d][lang]), ui("thisForm", lang)].map((d, i) => (
+            <motion.li
+              key={d}
+              className="flex items-center gap-3 rounded-2xl bg-white/70 px-4 py-3 text-lg font-semibold"
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.35 + i * 0.08 }}
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-leaf-soft text-leaf">✓</span>
+              {d}
+            </motion.li>
+          ))}
+        </ul>
       </motion.div>
       <motion.div className={`overflow-hidden rounded-3xl ${glass}`} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, ...spring }}>
         <iframe src={`${pdf}#toolbar=0&view=FitH`} className="h-[420px] w-full" title="PDF" />

@@ -21,7 +21,7 @@ export function publicUrl(req: Request): string {
   const u = new URL(req.url);
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? u.host;
   const proto = req.headers.get("x-forwarded-proto") ?? u.protocol.replace(":", "");
-  return `${process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") ?? `${proto}://${host}`}${u.pathname}${u.search}`;
+  return `${process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || `${proto}://${host}`}${u.pathname}${u.search}`;
 }
 
 /** https://www.twilio.com/docs/usage/security#validating-requests — needs the Auth Token (API keys can't sign) */

@@ -30,7 +30,7 @@ async function synth(text: string, lang: unknown) {
       if (cache.size > 500) cache.delete(cache.keys().next().value!);
       cache.set(k, wav);
     }
-    return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
+    return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400, s-maxage=31536000, immutable" } });
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 502 });
   }

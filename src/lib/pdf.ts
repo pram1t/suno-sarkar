@@ -4,6 +4,8 @@
  * public/templates/<code>.pdf later, swap drawForm() for pdf-lib's form.getTextField(formLabel).setText().
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import QRCode from "qrcode";
+import { SCHEME_DOCS, DOC_NAME } from "./engine/docs-meta";
 import { prisma } from "./db";
 import { loadSchemes } from "./engine/orchestrator";
 import { checkEligibility } from "./engine/eligibility";
@@ -114,8 +116,9 @@ export async function generateForm(sessionId: string): Promise<Uint8Array> {
     page.drawLine({ start: { x: M, y: y - h + 12 }, end: { x: W - M, y: y - h + 12 }, color: LINE, thickness: 0.6 });
     lines.forEach((l, i) => text(page, l, M + 4, y - i * 11, 9, font, MUTED));
     if (f.fieldType === "digits" && v) {
-      // character boxes like the paper form
-      const d = v.value;
+      // character boxes like the paper form. Aadhaar is never printed in full (UIDAI): last 4 only,
+      // the operator checks the physical card at the counter.
+      const d = f.key === "aadhaar" ? "X".repeat(Math.max(0, v.value.length - 4)) + v.value.slice(-4) : v.value;
       const bw = 13;
       for (let i = 0; i < d.length; i++) {
         const bx = M + labelW + i * bw;
@@ -138,7 +141,12 @@ export async function generateForm(sessionId: string): Promise<Uint8Array> {
   text(page, `Rules passed: ${elig.passed.join(", ") || "-"}`, M + 4, y, 8.5, font, MUTED);
   y -= 22;
 
-  section("SECTION C - DECLARATION");
+  section("SECTION C - DOCUMENTS TO CARRY TO THE BANK / CSC");
+  const docs = (SCHEME_DOCS[scheme.code] ?? []).map((d) => DOC_NAME[d].en);
+  text(page, docs.map((d) => `[ ] ${d[0].toUpperCase()}${d.slice(1)}`).join("     ") + "     [ ] This form", M + 4, y, 9.5);
+  y -= 22;
+
+  section("SECTION D - DECLARATION");
   const decl =
     "I declare that every detail above was read back to me aloud in my own language and that I confirmed each one by voice. " +
     "Nothing in this form was submitted without my confirmation." + (corrected ? " Fields marked * were corrected by me during the session." : "");
@@ -151,6 +159,12 @@ export async function generateForm(sessionId: string): Promise<Uint8Array> {
   text(page, "Signature / Thumb impression of applicant", M + 10, y - 44, 7.5, font, MUTED);
   page.drawRectangle({ x: W - M - 204, y: y - 50, width: 200, height: 56, borderColor: INK, borderWidth: 0.8 });
   text(page, "For office use (Bank / CSC)", W - M - 198, y - 44, 7.5, font, MUTED);
+  // operator hand-off: scan to open this application with every field ready to copy
+  const base = (process.env.PUBLIC_BASE_URL || "https://sunosarkar.vercel.app").replace(/\/$/, "");
+  const qr = await doc.embedPng(await QRCode.toBuffer(`${base}/family/${session.shareToken}`, { margin: 1, width: 240 }));
+  page.drawImage(qr, { x: W - M - 58, y: y - 48, width: 52, height: 52 });
+  text(page, "Scan: open application", W - M - 198, y - 8, 7.5, bold, INK);
+  text(page, "(all fields ready to copy)", W - M - 198, y - 18, 7, font, MUTED);
 
   // footer
   const foot = `Filled by voice with Suno Sarkar. Language: ${lang.toUpperCase()}. Rules source: ${scheme.rulesJson.source}`;
