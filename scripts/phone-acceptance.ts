@@ -78,7 +78,9 @@ async function main() {
 
   console.log("Phone line — call back");
   r = await call();
-  check("recognised by caller id, asked for OTP (no menu)", next === "otp" && /स्वागत/.test(r.said), r.said);
+  check("every call asks the language first, call-backs too", next === "lang" && /English/.test(r.said), r.said);
+  r = await press("1");
+  check("…then recognised by caller id and asked for the OTP", next === "otp" && /स्वागत/.test(r.said), r.said);
   r = await press("000000");
   check("wrong OTP → asked again", next === "otp" && /मेल नहीं/.test(r.said), r.said);
   r = await press(code);

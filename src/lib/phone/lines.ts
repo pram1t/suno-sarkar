@@ -113,6 +113,12 @@ export const PHONE = L({
     ta: "உறுதிப்படுத்த, உங்கள் முழுப் பெயரைச் சொல்லுங்கள்.",
     od: "ନିଶ୍ଚିତ କରିବା ପାଇଁ, ଆପଣଙ୍କ ପୂରା ନାମ କହନ୍ତୁ।",
   },
+  resumeShort: {
+    hi: "आपका {scheme} का फ़ॉर्म अधूरा है। वहीं से आगे बढ़ें? हाँ के लिए एक, नहीं के लिए दो।",
+    en: "Your {scheme} form is half-filled. Shall we continue from where we stopped? Press one for yes, two for no.",
+    ta: "உங்கள் {scheme} படிவம் பாதியில் உள்ளது. அங்கிருந்து தொடரலாமா? ஆம் என்றால் ஒன்று, இல்லை என்றால் இரண்டு.",
+    od: "ଆପଣଙ୍କ {scheme} ଫର୍ମ ଅଧା ଅଛି। ସେଠାରୁ ଆଗକୁ ବଢ଼ିବା? ହଁ ପାଇଁ ଏକ, ନା ପାଇଁ ଦୁଇ।",
+  },
   otpExpired: {
     hi: "यह ओटीपी पुराना हो गया है। नया ओटीपी भेज दूँ? नए के लिए एक दबाइए, या बिना कागज़ों के सवालों से फ़ॉर्म भरने के लिए दो।",
     en: "That OTP has expired. Shall I send a new one? Press one for a new OTP, or two to continue with questions instead.",

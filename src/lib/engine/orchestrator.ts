@@ -629,10 +629,11 @@ export function chooseLang(current: Lang, firstTurn: boolean, text: string, inpu
   if (input.setLang) return input.setLang;
   if (!text) return current;
   const heard = input.heardLang ?? detectLang(text);
+  // the language the person starts in is the conversation's language. A number, a name or an address
+  // said in a mix of languages never switches the replies or the voice mid-form; only an explicit
+  // change (the on-screen picker / the phone menu) does.
   if (firstTurn) return heard ?? input.lang ?? current;
-  const words = normalize(text).split(" ").filter(Boolean).length;
-  const sure = input.confidence == null || input.confidence >= 0.7;
-  return heard && heard !== current && words >= 3 && sure ? heard : current;
+  return current;
 }
 
 export async function startSession(deviceId: string, lang: Lang = "en", fresh = false): Promise<TurnResult> {

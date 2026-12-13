@@ -34,6 +34,8 @@ interface StageData {
   /** address from Aadhaar, waiting to be confirmed as still current when the form reaches it */
   addrSuggest?: string;
   confirmSent?: string;
+  /** this call came back for the OTP: after the language menu, resume at the OTP */
+  resumeOtp?: boolean;
 }
 
 const MENTIONS_OTP = /\b(otp|o\.?\s?t\.?\s?p)\b|ओटीपी|ओ टी पी|ஓடிபி/i;
@@ -108,32 +110,32 @@ export async function onIncoming(ev: CallEvent): Promise<Response> {
     create: { callSid: ev.callSid, callerId: caller.id, sessionId: caller.sessionId },
     update: {},
   });
+  // every call starts by asking the language; a caller who hung up to read the OTP is resumed right after
+  await setStage(caller, "lang", { resumeOtp: caller.stage === "otp_wait" && !!caller.sessionId, silences: 0 });
+  return ask(pl("menu", "hi"), "hi", "lang", { numDigits: 1 });
+}
+
+/** came back after hanging up to read the OTP: recognise them and pick up the form where it was */
+async function resumeForOtp(caller: Caller): Promise<Response> {
   const lang = langOf(caller);
-
-  // came back after hanging up to read the OTP: recognise them and pick up the form where it was
-  if (caller.stage === "otp_wait" && caller.sessionId) {
-    const snap = await snapshot(caller.sessionId);
-    await setStage(caller, "otp_entry", { silences: 0 });
-    return ask(
-      pl(snap.progress.done ? "welcomeBackOtp" : "welcomeBackOtpNew", lang, { scheme: snap.scheme?.name ?? "", done: snap.progress.done, total: snap.progress.total }),
-      lang,
-      "otp",
-      { numDigits: 6, timeout: 10 },
-    );
-  }
-
-  if (!caller.lang) {
-    await setStage(caller, "lang");
-    return ask(pl("menu", "hi"), "hi", "lang", { numDigits: 1 });
-  }
-  return beginEngine(caller);
+  await prisma.session.update({ where: { id: caller.sessionId! }, data: { lang } });
+  const snap = await snapshot(caller.sessionId!);
+  await setStage(caller, "otp_entry", { silences: 0, resumeOtp: false });
+  return ask(
+    pl(snap.progress.done ? "welcomeBackOtp" : "welcomeBackOtpNew", lang, { scheme: snap.scheme?.name ?? "", done: snap.progress.done, total: snap.progress.total }),
+    lang,
+    "otp",
+    { numDigits: 6, timeout: 10 },
+  );
 }
 
 /** Start or resume the form for a caller whose language we know. */
 async function beginEngine(caller: Caller): Promise<Response> {
   const lang = langOf(caller);
-  const r = await startSession(`tel:${caller.phone}`, lang);
-  await prisma.session.update({ where: { id: r.sessionId }, data: { channel: "phone" } });
+  const r0 = await startSession(`tel:${caller.phone}`, lang);
+  // the language chosen at the menu is the conversation's language, also for a resumed form
+  await prisma.session.update({ where: { id: r0.sessionId }, data: { channel: "phone", lang } });
+  const r = r0.snapshot.lang === lang ? r0 : { ...r0, say: r0.say.length ? [{ text: pl("resumeShort", lang, { scheme: r0.snapshot.scheme?.name ?? "" }), kind: "question" as const }] : [] };
   await setStage(caller, "engine", { expect: px(r), silences: 0 }, { sessionId: r.sessionId });
   // an unfinished form → the engine offers to resume it; otherwise a fresh hello
   const text = r.say.length ? withKeypadHint(joinSay(r), px(r), lang) : pl("hello", lang);
@@ -166,6 +168,7 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
       if (!pick && !heard) return ask(pl("menu", "hi"), "hi", "lang", { numDigits: 1 });
       await prisma.caller.update({ where: { id: caller.id }, data: { lang: l } });
       caller.lang = l;
+      if (sd(caller).resumeOtp && caller.sessionId) return resumeForOtp(caller);
       return beginEngine(caller);
     }
 

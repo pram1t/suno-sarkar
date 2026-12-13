@@ -141,7 +141,7 @@ async function main() {
   const t1 = await convo("test11-" + Date.now(), ["mudra loan form"], "en");
   check(t1.snapshot.lang === "en", "English picker + English speech -> English");
   const sw2 = await handleTurn(t1.sessionId, { text: "என் பெயர் லட்சுமி தேவி ஆகும்", heardLang: "ta" });
-  check(sw2.snapshot.lang === "ta" && /[஀-௿]/.test(sw2.say[0].text), `a full Tamil sentence mid-form switches replies to Tamil (got ${sw2.snapshot.lang})`);
+  check(sw2.snapshot.lang === "en", `language is locked: a Tamil sentence mid-form does NOT switch the replies (got ${sw2.snapshot.lang})`);
   const t2 = await convo("test12-" + Date.now(), ["I want the mudra loan form"], "en");
   const nm = await handleTurn(t2.sessionId, { text: "सुनीता देवी", heardLang: "hi" });
   check(nm.snapshot.lang === "en", "a 2-word Hindi name does NOT flip an English session");
