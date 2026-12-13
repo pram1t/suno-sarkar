@@ -30,7 +30,7 @@ export function LangSwitcher({ lang, onChange }: { lang: Lang; onChange: (l: Lan
   }, [open]);
 
   return (
-    <div ref={ref} className="relative z-50">
+    <div ref={ref} data-noburst className="relative z-50">
       <motion.button
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"

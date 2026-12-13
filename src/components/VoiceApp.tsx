@@ -8,6 +8,7 @@ import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understan
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
 import { LANG_OPTIONS, LangSwitcher } from "./LangSwitcher";
 import { Logo } from "./Logo";
+import { LetterBurst } from "./LetterBurst";
 import { DigiLockerFlow, type DlResult } from "./DigiLocker";
 
 const BARS = 36;
@@ -413,6 +414,7 @@ export default function VoiceApp() {
   return (
     <div className={`relative isolate overflow-x-hidden ${screen === "home" ? "flex h-dvh flex-col overflow-hidden" : "min-h-dvh"}`}>
       <Aurora mode={mode} level={level} />
+      <LetterBurst />
       <Confetti fire={screen === "done"} />
       <AnimatePresence>
         {dl && (

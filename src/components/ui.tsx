@@ -119,6 +119,7 @@ const RING_BARS = 48;
 const RING_SEED = Array.from({ length: RING_BARS }, (_, i) => 0.45 + 0.55 * Math.abs(Math.sin(i * 2.399) * Math.cos(i * 0.7)));
 const RING_COLOR: Record<Mode, string> = { idle: "bg-saffron", listening: "bg-leaf", thinking: "bg-indigo", speaking: "bg-indigo" };
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked, see MicButton
 function WaveRing({ mode, react, size, reduce }: { mode: Mode; react: number; size: number; reduce: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   // cursor direction (radians) and closeness (0..1), sprung so the ring leans smoothly toward the pointer
@@ -213,7 +214,8 @@ export function MicButton({ mode, level, onPress, onPressStart, size = 200 }: { 
             transition={{ duration: 2.6, repeat: Infinity, delay: i * 0.85, ease: "easeOut" }}
           />
         ))}
-      <WaveRing key={mode} mode={mode} react={react} size={size} reduce={!!reduce} />
+      {/* sound-bar ring parked for now — uncomment to bring it back */}
+      {/* <WaveRing key={mode} mode={mode} react={react} size={size} reduce={!!reduce} /> */}
       {/* listening: audio-reactive glow */}
       {mode === "listening" && (
         <motion.span
