@@ -687,11 +687,6 @@ export function PromptTicker({ lang }: { lang: Lang }) {
           </motion.div>
         </AnimatePresence>
       </div>
-      <div className="flex gap-1.5">
-        {items.map((_, k) => (
-          <motion.span key={k} className="h-1.5 w-1.5 rounded-full bg-saffron" animate={{ scale: k === i ? 1.5 : 1, opacity: k === i ? 1 : 0.3 }} transition={{ duration: 0.3 }} />
-        ))}
-      </div>
     </div>
   );
 }
