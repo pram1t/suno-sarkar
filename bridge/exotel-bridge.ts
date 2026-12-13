@@ -102,7 +102,7 @@ async function tts8k(text: string, lang: Lang): Promise<Buffer> {
   if (!res.ok) throw new Error(`TTS ${res.status} ${await res.text()}`);
   const j = (await res.json()) as { audios?: string[] };
   const pcm = Buffer.concat((j.audios ?? []).map((a) => wavData(Buffer.from(a, "base64"))));
-  if (ttsCache.size > 400) ttsCache.delete(ttsCache.keys().next().value!);
+  if (ttsCache.size > 2000) ttsCache.delete(ttsCache.keys().next().value!);
   ttsCache.set(k, pcm);
   return pcm;
 }
@@ -123,6 +123,50 @@ async function stt(pcm: Int16Array, lang: Lang): Promise<{ text: string; confide
   }
   const j = (await res.json()) as { transcript?: string };
   return { text: (j.transcript ?? "").trim(), confidence: 0.9 };
+}
+
+/** split a reply into sentences (Devanagari danda, ?, !, .), merging very short pieces */
+function splitSentences(text: string): string[] {
+  const raw = text.split(/(?<=[।?!.])\s+/).map((s) => s.trim()).filter(Boolean);
+  const out: string[] = [];
+  for (const s of raw) {
+    if (out.length && (out[out.length - 1].length < 25 || s.length < 12)) out[out.length - 1] += " " + s;
+    else out.push(s);
+  }
+  return out.length ? out : [text];
+}
+
+const ACK: Record<Lang, string> = { hi: "जी।", en: "Okay.", ta: "சரி.", od: "ହଁ।" };
+const ACK_CACHE = new Map<Lang, Buffer>();
+
+/** synthesise every fixed line once at startup, so menus, questions and hints play instantly */
+async function prewarm() {
+  const t0 = Date.now();
+  const { PHONE } = await import("../src/lib/phone/lines");
+  const lines = new Set<string>();
+  const add = (text: string, lang: Lang) => splitSentences(text).forEach((p) => lines.add(`${lang}\u0000${p}`));
+  for (const lang of ["hi", "en", "ta"] as Lang[]) {
+    for (const v of Object.values(PHONE)) if (!/\{/.test(v[lang])) add(v[lang], lang);
+    for (const f of ["mudra", "pm_kisan", "widow_pension"]) {
+      const d = JSON.parse(readFileSync(join(process.cwd(), "data", "schemes", `${f}.json`), "utf8"));
+      for (const fld of d.fields ?? []) if (typeof fld === "object" && fld.plainQuestion?.[lang]) add(fld.plainQuestion[lang], lang);
+    }
+    const shared = JSON.parse(readFileSync(join(process.cwd(), "data", "schemes", "_fields.json"), "utf8"));
+    for (const [k, fld] of Object.entries<any>(shared)) if (k !== "_comment" && fld.plainQuestion?.[lang]) add(fld.plainQuestion[lang], lang);
+    ACK_CACHE.set(lang, await tts8k(ACK[lang], lang).catch(() => Buffer.alloc(0)));
+  }
+  const todo = [...lines];
+  let done = 0;
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (todo.length) {
+        const [lang, text] = todo.shift()!.split("\u0000") as [Lang, string];
+        await tts8k(text, lang).catch(() => {});
+        done++;
+      }
+    }),
+  );
+  console.log(`prewarmed ${done} phone lines in ${Date.now() - t0} ms`);
 }
 
 // ---------------------------------------------------------------- controller reply (TwiML) → actions
@@ -237,20 +281,39 @@ class Call {
     }
   }
 
-  async speak(text: string, lang: Lang) {
-    if (!text) return this.listen();
-    const pcm = await tts8k(text, lang);
+  /** queue raw audio to the caller; tracks when the queue will have finished playing */
+  playEnd = 0;
+  play(pcm: Buffer) {
+    if (!pcm.length) return;
     this.speaking = true;
-    this.resetVad();
     // 100 ms chunks (multiples of 320 bytes, as Exotel requires)
     for (let off = 0; off < pcm.length; off += 1600) {
       this.send({ event: "media", stream_sid: this.streamSid, media: { payload: pcm.subarray(off, off + 1600).toString("base64") } });
     }
+    this.playEnd = Math.max(Date.now(), this.playEnd) + (pcm.length / 2 / RATE) * 1000;
+  }
+
+  /**
+   * Speak sentence by sentence: every sentence is synthesised in parallel, and the first one starts
+   * playing as soon as it is ready instead of waiting for the whole reply (the biggest latency win).
+   */
+  async speak(text: string, lang: Lang) {
+    if (!text) return this.listen();
+    const t0 = Date.now();
+    this.resetVad();
+    const parts = splitSentences(text);
+    const jobs = parts.map((p) => tts8k(p, lang).catch(() => Buffer.alloc(0)));
+    for (let i = 0; i < jobs.length; i++) {
+      const pcm = await jobs[i];
+      if (i === 0) this.log(`⏱ first audio ${Date.now() - t0} ms (${parts.length} sentence${parts.length > 1 ? "s" : ""})`);
+      if (this.closed) return;
+      this.play(pcm);
+    }
     const name = `say-${++this.markN}`;
     this.send({ event: "mark", stream_sid: this.streamSid, mark: { name } });
-    // fall back to the audio length in case the mark echo never comes
+    // fall back to the queued audio length in case the mark echo never comes
     clearTimeout(this.speakTimer);
-    this.speakTimer = setTimeout(() => this.doneSpeaking(name), (pcm.length / 2 / RATE) * 1000 + 700);
+    this.speakTimer = setTimeout(() => this.doneSpeaking(name), Math.max(0, this.playEnd - Date.now()) + 600);
   }
 
   doneSpeaking(name: string) {
@@ -296,7 +359,8 @@ class Call {
     this.captured.push(pcm);
     this.silenceMs = loud ? 0 : this.silenceMs + frameMs;
     const total = this.captured.reduce((n, c) => n + c.length, 0) / RATE;
-    const endAfter = this.step === "otp" || this.step === "engine" ? 1100 : 900;
+    // digits are said with pauses; everything else ends after a short breath
+    const endAfter = this.step === "otp" ? 1100 : 700;
     if (this.silenceMs >= endAfter || total > 15) void this.finishUtterance();
   }
 
@@ -312,11 +376,19 @@ class Call {
     }
     if (n < RATE * 0.35) return this.listen(); // a click / breath, not speech
     this.busy = true;
+    // a short "जी…" right away, so the caller never hears dead air while we transcribe + think
+    if (this.step === "engine") {
+      const ack = ACK_CACHE.get(this.lang);
+      if (ack) this.play(ack);
+    }
+    const t0 = Date.now();
     const { text, confidence } = await stt(all, this.lang);
     this.busy = false;
-    this.log("🗣", text || "(nothing recognised)");
+    this.log("🗣", text || "(nothing recognised)", `⏱ stt ${Date.now() - t0} ms`);
     if (!text) return this.listen();
+    const t1 = Date.now();
     await this.submit({ speech: text, confidence });
+    this.log(`⏱ turn ${Date.now() - t1} ms`);
   }
 
   onDtmf(d: string) {
@@ -391,5 +463,6 @@ wss.on("connection", (ws) => {
 void import("../src/lib/phone/controller").then((m) => {
   onIncoming = m.onIncoming;
   onTurn = m.onTurn;
+  void prewarm();
   server.listen(PORT, () => console.log(`Exotel bridge on ws://localhost:${PORT} (DB: ${process.env.DATABASE_URL?.includes("supabase") ? "Supabase" : "local"})`));
 });
