@@ -40,6 +40,8 @@ export interface RulesJson {
   categories: { field: string; bands: { name: string; max: number }[] } | null;
   benefit: L10n | null;
   summary: L10n | null;
+  /** plain-language eligibility, spoken BEFORE the form starts */
+  criteria?: L10n | null;
   source: string;
 }
 
@@ -64,6 +66,7 @@ export interface FieldValue {
 
 export type Phase =
   | "intent" // waiting for "which form?"
+  | "criteria" // told the basic eligibility; waiting for "yes, that's me — start"
   | "resume_offer" // "aage chalein?"
   | "ask" // asked a field question, waiting for value
   | "confirm" // read value back, waiting for yes/no (or a corrected value)

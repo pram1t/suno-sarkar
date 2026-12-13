@@ -60,6 +60,8 @@ async function main() {
   r = await say("mujhe apni dukaan ke liye loan chahiye");
   check("shop loan → MUDRA offered", /मुद्रा/.test(r.said), r.said);
   r = await say("haan");
+  check("before the form: basic eligibility, 'does this fit you?'", /शर्तें/.test(r.said) && /18 साल/.test(r.said), r.said);
+  r = await press("1");
   check("form start → one question: is Aadhaar linked to the mobile?", next === "link_check" && /आधार/.test(r.said) && /मोबाइल/.test(r.said), r.said);
   r = await press("1");
   check("linked → DigiLocker offer naming the documents", next === "docs_offer" && /डिजिलॉकर/.test(r.said) && /पासबुक/.test(r.said), r.said);
@@ -128,6 +130,8 @@ async function main() {
   await t2({ digits: "1" });
   await t2({ speech: "mujhe pension chahiye, mere pati nahi rahe" });
   r = await t2({ speech: "haan" });
+  check("widow pension → criteria (widow, 40–79, BPL) first", /40 से 79/.test(r.said), r.said);
+  r = await t2({ digits: "1" });
   check("widow pension → Aadhaar-link question", next === "link_check", r.said);
   r = await t2({ digits: "2" });
   check("not linked → fill by questions, papers listed at the end", next === "engine" && /सवालों से/.test(r.said) && !/डिजिलॉकर/.test(r.said), r.said);

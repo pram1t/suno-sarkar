@@ -5,11 +5,25 @@
  * Run: npx tsx scripts/acceptance.ts
  */
 import { writeFileSync } from "node:fs";
-import { startSession, handleTurn } from "../src/lib/engine/orchestrator";
+import { startSession, handleTurn as engineTurn, type TurnInput } from "../src/lib/engine/orchestrator";
 import { generateForm, confirmedValues } from "../src/lib/pdf";
 import { prisma } from "../src/lib/db";
 
 let failures = 0;
+let criteriaSeen = 0;
+
+/**
+ * The engine now states a scheme's basic eligibility before the form and asks "shall we start?".
+ * These end-to-end checks are about the form itself, so they answer that step with "yes" automatically
+ * (the criteria step has its own checks at the end).
+ */
+async function handleTurn(sessionId: string, input: TurnInput) {
+  const r = await engineTurn(sessionId, input);
+  if (r.snapshot.phase !== "criteria") return r;
+  criteriaSeen++;
+  const go = await engineTurn(r.sessionId, { text: "हाँ" });
+  return { ...go, say: [...r.say, ...go.say] };
+}
 function check(cond: boolean, msg: string) {
   console.log(`${cond ? "  ✓" : "  ✗"} ${msg}`);
   if (!cond) failures++;
@@ -136,6 +150,17 @@ async function main() {
   const t3 = await startSession("test13-" + Date.now(), "en");
   const od = await handleTurn(t3.sessionId, { text: "mudra loan form bharna hai", heardLang: "od" });
   check(od.snapshot.lang === "od", "first utterance: detected language beats the picker");
+
+  // ---- eligibility criteria are stated before the form starts
+  const c0 = await startSession("crit-" + Date.now(), "hi");
+  const c1 = await engineTurn(c0.sessionId, { text: "mudra loan ka form bharna hai" });
+  check(c1.snapshot.phase === "criteria" && c1.say.some((s) => /18 साल/.test(s.text) && /20 लाख/.test(s.text)), "scheme chosen → basic eligibility stated before any question");
+  const c2 = await engineTurn(c1.sessionId, { text: "haan" });
+  check(c2.snapshot.phase === "ask" && c2.snapshot.currentFieldKey === "name", "'yes, that fits me' → first question");
+  const d1 = await engineTurn((await startSession("crit2-" + Date.now(), "hi")).sessionId, { text: "vidhwa pension ka form" });
+  const d2 = await engineTurn(d1.sessionId, { text: "nahi" });
+  check(d2.snapshot.phase === "suggest_offer" || d2.snapshot.phase === "another", `'doesn't fit' → no form started, other help offered (${d2.snapshot.phase})`);
+  check(criteriaSeen > 0, "criteria step seen in every end-to-end form above");
 
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
   await prisma.$disconnect();

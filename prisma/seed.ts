@@ -22,7 +22,7 @@ async function main() {
       return { ...(library[f.key] ?? {}), ...f };
     });
 
-    const rulesJson = { rules: s.rules, categories: s.categories ?? null, benefit: s.benefit ?? null, summary: s.summary ?? null, source: s.source };
+    const rulesJson = { rules: s.rules, categories: s.categories ?? null, benefit: s.benefit ?? null, summary: s.summary ?? null, criteria: s.criteria ?? null, source: s.source };
     const scheme = await prisma.scheme.upsert({
       where: { code: s.code },
       create: {

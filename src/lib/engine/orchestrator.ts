@@ -412,6 +412,14 @@ async function startScheme(ctx: Ctx, code: string, fresh: boolean) {
   sayL(ctx, t("greet", ctx.lang, { scheme: pick(scheme.name, ctx.lang) }));
   const reusedLabels = scheme.fields.filter((f) => reused[f.key]).map((f) => pick(f.spokenLabel, ctx.lang));
   if (reusedLabels.length) sayL(ctx, t("reuse", ctx.lang, { fields: reusedLabels.join(", ") }));
+  // say the basic eligibility up front, so nobody discovers half-way through that they never qualified
+  const criteria = scheme.rulesJson.criteria ? pick(scheme.rulesJson.criteria, ctx.lang) : "";
+  if (criteria) {
+    ctx.state.phase = "criteria";
+    sayL(ctx, criteria);
+    sayL(ctx, t("criteriaAsk", ctx.lang), "question");
+    return;
+  }
   askNextField(ctx);
 }
 
@@ -709,6 +717,19 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
           const code = await classifyScheme(text, schemes);
           if (schemes.some((s) => s.code === code)) await startScheme(ctx, code, false);
           else sayL(ctx, t("askScheme", lang), "question");
+        }
+        break;
+      }
+      case "criteria": {
+        const yn = detectYesNo(text);
+        if (yn === "yes") askNextField(ctx);
+        else if (yn === "no") {
+          sayL(ctx, t("criteriaNo", lang));
+          await offerNearest(ctx);
+        } else {
+          // a question about the conditions ("do I need land?") gets the conditions again
+          sayL(ctx, pick(ctx.scheme!.rulesJson.criteria!, lang));
+          sayL(ctx, t("criteriaAsk", lang), "question");
         }
         break;
       }

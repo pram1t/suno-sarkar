@@ -150,6 +150,7 @@ async function prewarm() {
     for (const f of ["mudra", "pm_kisan", "widow_pension"]) {
       const d = JSON.parse(readFileSync(join(process.cwd(), "data", "schemes", `${f}.json`), "utf8"));
       for (const fld of d.fields ?? []) if (typeof fld === "object" && fld.plainQuestion?.[lang]) add(fld.plainQuestion[lang], lang);
+      if (d.criteria?.[lang]) add(d.criteria[lang], lang); // eligibility read out before every form
     }
     const shared = JSON.parse(readFileSync(join(process.cwd(), "data", "schemes", "_fields.json"), "utf8"));
     for (const [k, fld] of Object.entries<any>(shared)) if (k !== "_comment" && fld.plainQuestion?.[lang]) add(fld.plainQuestion[lang], lang);
