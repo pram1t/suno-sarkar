@@ -111,41 +111,6 @@
       }
     },
     {
-      "key": "business_years",
-      "formLabel": "Years in Business",
-      "fieldType": "number",
-      "min": 0,
-      "max": 80,
-      "aliases": [
-        "saal se",
-        "kitne saal",
-        "साल से",
-        "कितने साल",
-        "வருடங்கள்",
-        "ବର୍ଷ ହେଲା",
-        "experience",
-        "how many years"
-      ],
-      "unit": {
-        "hi": "साल",
-        "ta": "வருடம்",
-        "od": "ବର୍ଷ",
-        "en": "years"
-      },
-      "plainQuestion": {
-        "hi": "यह काम कितने साल से कर रहे हैं?",
-        "ta": "இந்தத் தொழிலை எத்தனை வருடங்களாகச் செய்கிறீர்கள்?",
-        "od": "ଏହି ବ୍ୟବସାୟ କେତେ ବର୍ଷ ହେଲା କରୁଛନ୍ତି?",
-        "en": "For how many years have you been doing this work?"
-      },
-      "spokenLabel": {
-        "hi": "काम का अनुभव",
-        "ta": "தொழில் அனுபவம்",
-        "od": "ବ୍ୟବସାୟ ଅଭିଜ୍ଞତା",
-        "en": "Years in business"
-      }
-    },
-    {
       "key": "annual_turnover",
       "formLabel": "Annual Turnover (Rs.)",
       "fieldType": "currency",
@@ -207,34 +172,6 @@
         "ta": "கடன் தொகை",
         "od": "ଋଣ ପରିମାଣ",
         "en": "Loan amount"
-      }
-    },
-    {
-      "key": "loan_purpose",
-      "formLabel": "Purpose of Loan",
-      "fieldType": "text",
-      "aliases": [
-        "kis kaam",
-        "purpose",
-        "मकसद",
-        "किस काम",
-        "उपयोग",
-        "நோக்கம்",
-        "எதற்கு",
-        "ଉଦ୍ଦେଶ୍ୟ",
-        "use"
-      ],
-      "plainQuestion": {
-        "hi": "लोन के पैसे किस काम में लगाएँगे?",
-        "ta": "கடன் பணத்தை எதற்குப் பயன்படுத்துவீர்கள்?",
-        "od": "ଋଣ ଟଙ୍କା କେଉଁ କାମରେ ଲଗାଇବେ?",
-        "en": "What will you use the loan money for?"
-      },
-      "spokenLabel": {
-        "hi": "लोन का उपयोग",
-        "ta": "கடன் நோக்கம்",
-        "od": "ଋଣର ଉଦ୍ଦେଶ୍ୟ",
-        "en": "Loan purpose"
       }
     },
     {

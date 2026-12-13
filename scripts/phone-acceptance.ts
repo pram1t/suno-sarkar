@@ -97,14 +97,11 @@ async function main() {
   check("yes → address kept, form moves on", next === "engine" && /यही पता/.test(r.said) && /काम/.test(r.said), r.said);
   await say("kirana ki dukaan");
   await press("1");
-  r = await press("5");
-  check("typed digits accepted for years", /5 साल/.test(r.said), r.said);
+  r = await say("bees hazaar roz");
+  check("'20 thousand a day' → yearly (×365 = 73 lakh), said out loud", /73 लाख/.test(r.said) && /पूरे साल/.test(r.said), r.said);
   await press("1");
-  await say("do lakh rupaye");
-  await press("1");
-  await say("pachas hazaar");
-  await press("1");
-  await say("dukaan ka saamaan kharidna");
+  r = await say("das se pachas hazaar");
+  check("a range → its upper bound (50 thousand)", /50 हज़ार/.test(r.said) && /ऊपर वाली/.test(r.said), r.said);
   r = await press("1");
   check("yes/no form question offers keypad 1/2", /बकाया/.test(r.said) && /दो/.test(r.said), r.said);
   r = await press("2");

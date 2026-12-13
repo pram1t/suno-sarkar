@@ -17,3 +17,17 @@ export const SCHEME_DOCS: Record<string, DocType[]> = {
   PM_KISAN: ["aadhaar", "land_record", "bank_passbook"],
   WIDOW_PENSION: ["aadhaar", "death_certificate", "ration_card", "bank_passbook"],
 };
+
+/** the only details taken from each document (said out loud before asking consent) */
+export const DOC_FIELDS: Record<DocType, Record<Lang, string>> = {
+  aadhaar: { en: "age, gender and address", hi: "उम्र, लिंग और पता", ta: "வயது, பாலினம், முகவரி", od: "ବୟସ, ଲିଙ୍ଗ ଓ ଠିକଣା" },
+  bank_passbook: { en: "bank name and account number", hi: "बैंक का नाम और खाता नंबर", ta: "வங்கி பெயர், கணக்கு எண்", od: "ବ୍ୟାଙ୍କ ନାମ ଓ ଖାତା ନମ୍ବର" },
+  land_record: { en: "land area", hi: "ज़मीन का रकबा", ta: "நில அளவு", od: "ଜମିର ପରିମାଣ" },
+  death_certificate: { en: "your husband's name", hi: "पति का नाम", ta: "கணவரின் பெயர்", od: "ସ୍ୱାମୀଙ୍କ ନାମ" },
+  ration_card: { en: "BPL status", hi: "बीपीएल कार्ड की जानकारी", ta: "BPL நிலை", od: "BPL ସ୍ଥିତି" },
+};
+
+/** "Aadhaar (age, gender and address), bank passbook (bank name and account number)" */
+export function docsWithFields(docs: DocType[], lang: Lang): string {
+  return docs.map((d) => `${DOC_NAME[d][lang]} (${DOC_FIELDS[d][lang]})`).join(lang === "en" ? ", " : ", ");
+}

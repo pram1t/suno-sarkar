@@ -13,7 +13,7 @@ import { prisma } from "../db";
 import { pick, t, type Lang } from "./i18n";
 import { checkEligibility, nearestScheme } from "./eligibility";
 import { displayValue, maskDigits, spokenValue } from "./format";
-import {
+import { parseAmount,
   SCHEME_FORM_WORDS, cleanText, detectLang, detectYesNo, matchFieldAlias, mentionsAny, normalize, parseDigits,
   parseNumber, scoreKeywords, wantsBack, wantsChange, type YesNo,
 } from "./parse";
@@ -72,17 +72,28 @@ async function extractValue(field: FieldDef, raw: string): Promise<string | null
   return llm === null ? null : ruleExtract(field, llm);
 }
 
+/** a currency field that is a yearly figure (turnover, income) */
+const isAnnual = (f: FieldDef) => /annual|yearly|turnover|income/i.test(`${f.key} ${f.formLabel}`);
+
 function ruleExtract(field: FieldDef, raw: string): string | null {
   switch (field.fieldType) {
-    case "number":
-    case "year":
     case "currency": {
+      // ranges → upper bound; per day / week / month → yearly for annual fields
+      const a = parseAmount(raw, isAnnual(field));
+      if (!a) return null;
+      const min = field.config?.min, max = field.config?.max;
+      if (min != null && a.value < min) return null;
+      if (max != null && a.value > max) return null;
+      return String(a.value);
+    }
+    case "number":
+    case "year": {
       const n = parseNumber(raw);
       if (n === null) return null;
       const min = field.config?.min, max = field.config?.max;
       if (min != null && n < min) return null;
       if (max != null && n > max) return null;
-      return String(field.fieldType === "currency" ? Math.round(n) : n);
+      return String(n);
     }
     case "digits": {
       const d = parseDigits(raw);
@@ -298,6 +309,14 @@ async function onAsk(ctx: Ctx, text: string, conf: number | null) {
     if (fail(ctx, f.key) >= MAX_FAILS) return handoff(ctx, f);
     sayL(ctx, t("notUnderstood", ctx.lang));
     return sayQ(ctx, f);
+  }
+  // say how a spoken amount was turned into the form's figure ("20k a day" → yearly; "2–3 lakh" → 3 lakh)
+  if (f.fieldType === "currency") {
+    const a = parseAmount(text, isAnnual(f));
+    if (a && String(a.value) === value) {
+      if (isAnnual(f) && a.per && a.per !== "year") sayL(ctx, t("amountYearly", ctx.lang, { value: spokenValue(f, value, ctx.lang) }));
+      else if (a.range) sayL(ctx, t("amountUpper", ctx.lang));
+    }
   }
   const st = ctx.state;
   const lowConfidence = conf !== null && conf < threshold();

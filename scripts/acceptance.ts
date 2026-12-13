@@ -52,14 +52,12 @@ async function main() {
     "nau aath saat chhe paanch chaar teen do ek shunya", "हाँ",
     "Kankarbagh, Patna, Bihar", "हाँ",
     "hamar kirana ki dukaan hai", "हाँ",
-    "बारह साल से", "हाँ",
     "saal ka teen lakh ka bikri hota hai", // code-mixed Bhojpuri/Hindi
     "nahi, paanch lakh", // correction
     "हाँ",
     "do lakh pachas hazaar", "हाँ",
     "नहीं गलत, पीछे वाला बदलो", // barge-in: go back to loan amount
     "दो लाख", "हाँ",
-    "दुकान में नया फ्रिज और सामान", "हाँ",
     "नहीं", "हाँ",
     "State Bank Kankarbagh", "हाँ",
     "1 2 3 4 5 6 7 8 9 0 1 2", "हाँ",

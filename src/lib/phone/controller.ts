@@ -18,6 +18,7 @@ import type { Snapshot, TurnResult } from "../engine/types";
 import { sarvamEnabled } from "../sarvam";
 import { ttsUrl } from "../security/tts-sign";
 import { docList, fetchDocuments, SCHEME_DOCS } from "./documents";
+import { docsWithFields } from "../engine/docs-meta";
 import { GATHER_LANG, pl, SAY_LANG, SMS } from "./lines";
 import { issueOtp, verifyOtp } from "./otp";
 import { sendSms, twiml, type Verb } from "./twilio";
@@ -299,9 +300,10 @@ async function continueCurrent(caller: Caller, lead = ""): Promise<Response> {
   return ask(withKeypadHint(`${lead} ${q}`.trim(), expect, lang), lang, "engine");
 }
 
+/** the consent prompt names each document AND the only details taken from it */
 async function docsFor(caller: Caller, lang: Lang) {
   const snap = caller.sessionId ? await snapshot(caller.sessionId) : null;
-  return docList(SCHEME_DOCS[snap?.scheme?.code ?? ""] ?? [], lang);
+  return docsWithFields(SCHEME_DOCS[snap?.scheme?.code ?? ""] ?? [], lang);
 }
 
 /** OTP verified: fetch ONLY the documents this scheme needs, prefill the form, continue. */
@@ -314,7 +316,9 @@ async function afterConsent(caller: Caller): Promise<Response> {
   // people move: the Aadhaar address is read back and confirmed when the form reaches it, not filled silently
   const addrSuggest = values.address;
   delete values.address;
-  const r = await prefillFromDocuments(caller.sessionId!, values, "");
+  const r0 = await prefillFromDocuments(caller.sessionId!, values, "");
+  // the name isn't taken from documents; ask it as a confirmation, not as if nothing was known
+  const r = { ...r0, say: r0.say.map((sg) => (sg.kind === "question" && sg.fieldKey === "name" ? { ...sg, text: pl("confirmName", lang) } : sg)) };
   const intro = pl("docsFetched", lang, { docs: docList(docs, lang), n: r.filled.length });
   await setStage(caller, "engine", { expect: px(r), addrSuggest });
   return engineReply(caller, r, { phone: caller.phone, callSid: "", origin: "" }, intro);

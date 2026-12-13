@@ -23,10 +23,10 @@ const PHRASES = {
     od: "କିଛି ତଥ୍ୟ ଆଗ ଫର୍ମରୁ ନେଇଛି — {fields}। ତାହା ପୁଣି ପଚାରିବି ନାହିଁ।",
   },
   askScheme: {
-    en: "Tell me, which form do you want to fill?",
-    hi: "बोलिए, कौन सा फ़ॉर्म भरना है?",
-    ta: "சொல்லுங்கள், எந்தப் படிவம் நிரப்ப வேண்டும்?",
-    od: "କୁହନ୍ତୁ, କେଉଁ ଫର୍ମ ଭରିବାକୁ ଅଛି?",
+    en: "Tell me, how can I help you? You can ask about any scheme, or we can fill a form together.",
+    hi: "बताइए, मैं आपकी क्या मदद करूँ? किसी भी योजना के बारे में पूछ सकते हैं, या साथ में फ़ॉर्म भी भर सकते हैं।",
+    ta: "சொல்லுங்கள், நான் எப்படி உதவலாம்? எந்தத் திட்டம் பற்றியும் கேட்கலாம், அல்லது சேர்ந்து படிவம் நிரப்பலாம்.",
+    od: "କୁହନ୍ତୁ, ମୁଁ କିପରି ସାହାଯ୍ୟ କରିବି? ଯେକୌଣସି ଯୋଜନା ବିଷୟରେ ପଚାରିପାରିବେ, କିମ୍ବା ଏକାଠି ଫର୍ମ ଭରିପାରିବା।",
   },
   clarify: {
     en: "Do you need a loan for your business, money for farming, or a widow pension?",
@@ -129,6 +129,18 @@ const PHRASES = {
     hi: "अभी बता दिया, अच्छा किया। इससे बेकार का आवेदन बच गया।",
     ta: "இப்போதே சொன்னதற்கு நன்றி, வீண் விண்ணப்பம் தவிர்க்கப்பட்டது.",
     od: "ଏବେ କହିଲେ, ଭଲ କଲେ। ବୃଥା ଆବେଦନ ବଞ୍ଚିଗଲା।",
+  },
+  amountYearly: {
+    en: "So in a full year, that's about {value}.",
+    hi: "यानी पूरे साल में करीब {value}।",
+    ta: "அதாவது ஒரு முழு ஆண்டில் சுமார் {value}.",
+    od: "ଅର୍ଥାତ୍ ପୂରା ବର୍ଷରେ ପ୍ରାୟ {value}।",
+  },
+  amountUpper: {
+    en: "I'll note the higher figure.",
+    hi: "मैं ऊपर वाली रकम लिख रही हूँ।",
+    ta: "அதிகமான தொகையைக் குறிக்கிறேன்.",
+    od: "ମୁଁ ଅଧିକ ରାଶି ଲେଖୁଛି।",
   },
   readbackIntro: {
     en: "Now I'll read the whole form back to you.",

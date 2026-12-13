@@ -280,3 +280,36 @@ export function scoreKeywords(text: string, keywords: string[]): number {
   }
   return score;
 }
+
+// ---------------------------------------------------------------- amounts: ranges + per-period → yearly
+
+const PERIODS: { re: RegExp; per: "day" | "week" | "month" | "year"; mul: number }[] = [
+  { re: /\b(per\s*day|a\s*day|daily|every\s*day|roz|rozana|roj|rojana|din\s*(ka|ki|ke|me|mein|mai)?|pratidin)\b|रोज़|रोज|रोज़ाना|रोजाना|प्रतिदिन|दिन\s*(का|की|के|में)|ஒரு\s*நாளைக்கு|தினமும்|ଦିନକୁ|ପ୍ରତିଦିନ/i, per: "day", mul: 365 },
+  { re: /\b(per\s*week|a\s*week|weekly|hafta|hafte|haftey|saptah)\b|हफ़्ते|हफ्ते|हफ़्ता|हफ्ता|सप्ताह|வாரத்திற்கு|வாரம்|ସପ୍ତାହ/i, per: "week", mul: 52 },
+  { re: /\b(per\s*month|a\s*month|monthly|mahina|mahine|mahinay|mahena)\b|महीने|महीना|मासिक|மாதம்|மாதத்திற்கு|ମାସ/i, per: "month", mul: 12 },
+  { re: /\b(per\s*year|a\s*year|yearly|annually|saal|sal|varsh|baras)\b|साल|सालाना|वर्ष|ஆண்டுக்கு|வருடம்|ବର୍ଷ/i, per: "year", mul: 1 },
+];
+
+export interface Amount {
+  value: number;
+  per: "day" | "week" | "month" | "year" | null; // period the person spoke in (null = not said)
+  range: boolean; // they gave a range; value is its upper bound
+}
+
+/**
+ * "20k per day" → 73,00,000 a year (when `annual`); "2 se 3 lakh" / "20-30k" / "2 ya 3 lakh" → upper bound.
+ * Returns null when no number is heard.
+ */
+export function parseAmount(text: string, annual: boolean): Amount | null {
+  const t = text.replace(/(\d)\s*[-–—]\s*(\d)/g, "$1 to $2");
+  const parts = t.split(/\s+(?:to|se|से|ya|या|or|and|aur|और|tak|तक|முதல்|அல்லது|ରୁ|କିମ୍ବା)\s+/i).filter((x) => /\S/.test(x));
+  const values = parts.map((p) => parseNumber(p)).filter((v): v is number => v !== null && v > 0);
+  if (!values.length) return null;
+  let value = Math.max(...values);
+  const range = values.length > 1;
+  // "2 se 3 lakh": the multiplier is only on the last part — the max already carries it
+  const found = PERIODS.find((p) => p.re.test(text));
+  const per = found ? found.per : null;
+  if (annual && found) value *= found.mul;
+  return { value: Math.round(value), per, range };
+}
