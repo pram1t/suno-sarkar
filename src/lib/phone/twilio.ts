@@ -10,7 +10,11 @@ import { prisma } from "../db";
 const SID = () => process.env.TWILIO_ACCOUNT_SID ?? "";
 const TOKEN = () => process.env.TWILIO_AUTH_TOKEN ?? "";
 const FROM = () => process.env.TWILIO_NUMBER ?? "";
-export const twilioEnabled = () => !!(SID() && TOKEN());
+const KEY_SID = () => process.env.TWILIO_API_KEY_SID ?? "";
+const KEY_SECRET = () => process.env.TWILIO_API_KEY_SECRET ?? "";
+/** REST auth: an API key (SK… + secret) or the account's Auth Token */
+const restAuth = () => "Basic " + Buffer.from(KEY_SID() && KEY_SECRET() ? `${KEY_SID()}:${KEY_SECRET()}` : `${SID()}:${TOKEN()}`).toString("base64");
+export const twilioEnabled = () => !!(SID() && (TOKEN() || (KEY_SID() && KEY_SECRET())));
 
 /** Public URL Twilio called (needed for the signature). Behind Vercel/tunnels use forwarded headers. */
 export function publicUrl(req: Request): string {
@@ -20,7 +24,7 @@ export function publicUrl(req: Request): string {
   return `${process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") ?? `${proto}://${host}`}${u.pathname}${u.search}`;
 }
 
-/** https://www.twilio.com/docs/usage/security#validating-requests */
+/** https://www.twilio.com/docs/usage/security#validating-requests — needs the Auth Token (API keys can't sign) */
 export function validSignature(req: Request, params: Record<string, string>): boolean {
   if (!TOKEN() || process.env.TWILIO_SKIP_SIGNATURE === "1") return true;
   const sig = req.headers.get("x-twilio-signature") ?? "";
@@ -87,7 +91,7 @@ export async function sendSms(to: string, body: string, kind: "otp" | "confirmat
   try {
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID()}/Messages.json`, {
       method: "POST",
-      headers: { authorization: "Basic " + Buffer.from(`${SID()}:${TOKEN()}`).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
+      headers: { authorization: restAuth(), "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ To: to, From: FROM(), Body: body }),
       signal: AbortSignal.timeout(6000),
     });
