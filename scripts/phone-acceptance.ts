@@ -100,7 +100,7 @@ async function main() {
   check("'20 thousand a day' → yearly (×365 = 73 lakh), said out loud", /73 लाख/.test(r.said) && /पूरे साल/.test(r.said), r.said);
   r = await say("das se pachas hazaar");
   check("a range → its upper bound (50 thousand), next question", /ऊपर वाली/.test(r.said) && /बकाया/.test(r.said), r.said);
-  check("yes/no form question offers keypad 1/2", /बकाया/.test(r.said) && /दो/.test(r.said), r.said);
+  check("yes/no form question invites a spoken yes/no", /बकाया/.test(r.said) && /हाँ या ना/.test(r.said), r.said);
   r = await press("2");
   check("keypad 2 answers 'no' → eligible verdict + full read-back", /योग्य/.test(r.said) && /पढ़कर/.test(r.said) && /50 हज़ार/.test(r.said) && /73 लाख/.test(r.said), r.said.slice(0, 160));
   r = await say("nahi, ek lakh");

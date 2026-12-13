@@ -174,7 +174,11 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
   switch (step) {
     case "lang": {
       const pick = digits[0] ?? "";
-      const l: Lang = pick === "2" || /english|इंग्लिश/i.test(heard) ? "en" : pick === "3" || /tamil|தமிழ்/i.test(heard) ? "ta" : "hi";
+      const l: Lang =
+        pick === "2" || /english|इंग्लिश/i.test(heard) ? "en"
+          : pick === "3" || /tamil|தமிழ்/i.test(heard) ? "ta"
+            : pick === "4" || /odia|oriya|ଓଡ଼ିଆ|ଓଡିଆ|ओड़िया|उड़िया/i.test(heard) ? "od"
+              : "hi";
       if (!pick && !heard) return ask(pl("menu", "hi"), "hi", "lang", { numDigits: 1 });
       await prisma.caller.update({ where: { id: caller.id }, data: { lang: l } });
       caller.lang = l;
