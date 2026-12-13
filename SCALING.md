@@ -69,6 +69,7 @@ Production (Vercel bom1 + Supabase Mumbai, light load): **44 ms engine time, ~16
 ## 4. Scaling roadmap
 
 **Stage 1: district (now → 10k applications/day).** Already supported by the current design.
+- Twilio webhook idempotency: give every `<Gather>` action URL a per-ask sequence (`&n=<seq>`), and pass `clientTurnId = CallSid:n` into `handleTurn`. A retried webhook then replays its reply, while a genuine identical answer to the *next* question has a new `n`. (Web turns already do this. The Exotel bridge uses one WebSocket per call, so it has no webhook retries.)
 - Pre-generate audio for every fixed line (questions × 4 languages) at deploy time, so the first caller of the day also gets instant speech.
 - Turn on Supabase connection-pool monitoring, and put `/api/health` on an uptime monitor.
 - A nightly retention job: purge abandoned sessions after 30 days and completed ones after the hand-off period (DPDP).
