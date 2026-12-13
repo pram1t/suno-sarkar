@@ -47,6 +47,12 @@ export const PHONE = L({
     ta: "அந்த OTP பொருந்தவில்லை. மீண்டும் ஒருமுறை சொல்லுங்கள்.",
     od: "OTP ମେଳ ଖାଇଲା ନାହିଁ। ପୁଣି ଥରେ କହନ୍ତୁ।",
   },
+  otpExpired: {
+    hi: "यह ओटीपी पुराना हो गया है। नया ओटीपी भेज दूँ? नए के लिए एक दबाइए, या बिना कागज़ों के सवालों से फ़ॉर्म भरने के लिए दो।",
+    en: "That OTP has expired. Shall I send a new one? Press one for a new OTP, or two to continue with questions instead.",
+    ta: "அந்த OTP காலாவதியானது. புதியது அனுப்பட்டுமா? புதியதற்கு ஒன்று, கேள்விகள் மூலம் தொடர இரண்டு.",
+    od: "OTP ପୁରୁଣା ହୋଇଗଲା। ନୂଆ ପଠାଇବି? ନୂଆ ପାଇଁ ଏକ, ପ୍ରଶ୍ନ ପାଇଁ ଦୁଇ।",
+  },
   otpGiveUp: {
     hi: "कोई बात नहीं, कागज़ बाद में देख लेंगे। अभी सवालों से ही फ़ॉर्म भरते हैं।",
     en: "No problem, we'll skip the papers for now and fill the form by questions.",
@@ -104,10 +110,10 @@ export function pl(key: keyof typeof PHONE, lang: Lang, vars: Record<string, str
 export const SMS = {
   otp: (code: string, lang: Lang) =>
     ({
-      hi: `सुनो सरकार: कागज़ मँगवाने की अनुमति के लिए आपका OTP ${code} है। 10 मिनट तक मान्य। किसी को न बताएँ।`,
-      en: `Suno Sarkar: your OTP to fetch your documents is ${code}. Valid 10 minutes. Do not share it.`,
-      ta: `சுனோ சர்க்கார்: ஆவணங்களைப் பெற OTP ${code}. 10 நிமிடம் செல்லும். யாரிடமும் பகிர வேண்டாம்.`,
-      od: `ସୁନୋ ସରକାର: OTP ${code}। 10 ମିନିଟ ବୈଧ।`,
+      hi: `सुनो सरकार: कागज़ मँगवाने की अनुमति के लिए आपका OTP ${code} है। 15 मिनट तक मान्य। किसी को न बताएँ।`,
+      en: `Suno Sarkar: your OTP to fetch your documents is ${code}. Valid 15 minutes. Do not share it.`,
+      ta: `சுனோ சர்க்கார்: ஆவணங்களைப் பெற OTP ${code}. 15 நிமிடம் செல்லும். யாரிடமும் பகிர வேண்டாம்.`,
+      od: `ସୁନୋ ସରକାର: OTP ${code}। 15 ମିନିଟ ବୈଧ।`,
     })[lang],
   confirmation: (v: { scheme: string; tracking: string; appRef: string; docs: string; link: string }, lang: Lang) =>
     ({

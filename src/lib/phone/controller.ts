@@ -30,6 +30,7 @@ interface StageData {
   confirmSent?: string;
 }
 
+const MENTIONS_OTP = /\b(otp|o\.?\s?t\.?\s?p)\b|ओटीपी|ओ टी पी|ஓடிபி/i;
 const HINTS = "loan, MUDRA, mudra loan, kisan, PM Kisan, pension, vidhwa pension, haan, nahi, yes, no";
 
 export interface CallEvent {
@@ -160,7 +161,8 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
     }
 
     case "docs_offer": {
-      const yn = digits === "1" ? "yes" : digits === "2" ? "no" : detectYesNo(heard);
+      // "no, I want to give the OTP" means yes: mentioning the OTP wins over a leading "no"
+      const yn = digits === "1" ? "yes" : digits === "2" ? "no" : MENTIONS_OTP.test(heard) ? "yes" : detectYesNo(heard);
       if (yn === "yes") {
         const code = await issueOtp(caller.phone);
         await sendSms(caller.phone, SMS.otp(code, lang), "otp");
@@ -180,8 +182,9 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
       const res = await verifyOtp(caller.phone, code);
       if (res === "wrong") return ask(pl("otpWrong", lang), lang, "otp", { numDigits: 6, timeout: 10 });
       if (res !== "ok") {
-        await setStage(caller, "engine");
-        return continueCurrent(caller, pl("otpGiveUp", lang));
+        // expired / too many tries / none open: never skip silently — offer a fresh OTP
+        await setStage(caller, "docs_offer");
+        return ask(pl("otpExpired", lang), lang, "docs_offer", { numDigits: 1 });
       }
       return afterConsent(caller);
     }
@@ -197,6 +200,13 @@ async function engineTurn(caller: Caller, ev: CallEvent, heard: string, digits: 
   const lang = langOf(caller);
   if (!caller.sessionId) return beginEngine(caller);
   const expect = sd(caller).expect;
+  if (heard && MENTIONS_OTP.test(heard)) {
+    const fetched = caller.sessionId ? await prisma.fetchedDocument.count({ where: { sessionId: caller.sessionId } }) : 0;
+    if (!fetched) {
+      await setStage(caller, "docs_offer", { docsOffered: true });
+      return ask(pl("docsOffer", lang, { docs: await docsFor(caller, lang) }), lang, "docs_offer", { numDigits: 1 });
+    }
+  }
   // keypad: 1/2 answer yes/no questions; anything else is a typed number
   const text = heard || (expect === "yesno" ? (digits === "1" ? "yes" : digits === "2" ? "no" : digits) : digits);
 

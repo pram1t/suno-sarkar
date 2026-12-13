@@ -1,12 +1,12 @@
 /**
- * One-time codes for document-fetch consent. 6 digits, 10-minute expiry, 3 attempts, single use.
+ * One-time codes for document-fetch consent. 6 digits, 15-minute expiry, 3 attempts, single use.
  * Only a keyed hash is stored, never the code.
  */
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "../db";
 
 const SECRET = () => process.env.SESSION_SECRET || process.env.TWILIO_AUTH_TOKEN || process.env.SARVAM_API_KEY || "suno-sarkar-local-dev";
-const TTL_MS = 10 * 60 * 1000;
+const TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 const hash = (phone: string, code: string) => createHmac("sha256", SECRET()).update(`${phone}|${code}`).digest("hex");
 
