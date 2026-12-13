@@ -162,8 +162,16 @@ function askNextField(ctx: Ctx) {
   const next = s.fields.find((f) => !ctx.state.values[f.key]?.confirmed && !ctx.state.values[f.key]?.help);
   ctx.state.pending = undefined;
   if (!next) return finishInterview(ctx);
-  ctx.state.phase = "ask";
   ctx.state.fieldKey = next.key;
+  // a value from the person's documents (e.g. address): read it back — "is this still current?"
+  const sug = ctx.state.suggested?.[next.key];
+  if (sug) {
+    delete ctx.state.suggested![next.key];
+    ctx.state.phase = "confirm";
+    ctx.state.pending = { value: sug, lowConfidence: false, corrected: false };
+    return sayL(ctx, t("suggestConfirm", ctx.lang, { label: pick(next.spokenLabel, ctx.lang), value: spokenValue(next, sug, ctx.lang) }), "question", next.key);
+  }
+  ctx.state.phase = "ask";
   sayQ(ctx, next);
 }
 
@@ -859,7 +867,12 @@ export async function handleTurn(sessionId: string, input: TurnInput): Promise<T
  * unanswered question. Fields the person already confirmed by voice are never overwritten.
  * Returns the keys that were filled and the next lines to speak.
  */
-export async function prefillFromDocuments(sessionId: string, values: Record<string, string>, intro: string): Promise<TurnResult & { filled: string[] }> {
+export async function prefillFromDocuments(
+  sessionId: string,
+  values: Record<string, string>,
+  intro: string,
+  suggest: Record<string, string> = {},
+): Promise<TurnResult & { filled: string[] }> {
   const row = await prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
   const schemes = await loadSchemes();
   const lang = row.lang as Lang;
@@ -870,6 +883,7 @@ export async function prefillFromDocuments(sessionId: string, values: Record<str
     lang,
     say: [],
   };
+  if (Object.keys(suggest).length) ctx.state.suggested = { ...(ctx.state.suggested ?? {}), ...suggest };
   const filled: string[] = [];
   if (ctx.scheme) {
     for (const f of ctx.scheme.fields) {

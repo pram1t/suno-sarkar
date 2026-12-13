@@ -142,6 +142,12 @@ const PHRASES = {
     ta: "அதிகமான தொகையைக் குறிக்கிறேன்.",
     od: "ମୁଁ ଅଧିକ ରାଶି ଲେଖୁଛି।",
   },
+  suggestConfirm: {
+    en: "On your Aadhaar, {label}: {value}. Is this still correct and current?",
+    hi: "आधार में {label}: {value}। क्या यह अभी भी सही है?",
+    ta: "ஆதாரில் உங்கள் {label}: {value}. இது இன்னும் சரியானதா?",
+    od: "ଆଧାରରେ ଆପଣଙ୍କ {label}: {value}। ଏହା ଏବେ ବି ଠିକ କି?",
+  },
   readbackIntro: {
     en: "Now I'll read the whole form back to you.",
     hi: "अब मैं पूरा फ़ॉर्म पढ़कर सुनाती हूँ।",

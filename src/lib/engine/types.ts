@@ -89,6 +89,8 @@ export interface EngineState {
   handoff?: boolean;
   /** field being re-asked after a correction/edit; its next confirmed value is flagged for read-back emphasis */
   editing?: string;
+  /** values from consented documents that must be confirmed as still current (e.g. address) when reached */
+  suggested?: Record<string, string>;
 }
 
 export interface EligibilityResult {

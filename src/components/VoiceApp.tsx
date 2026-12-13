@@ -8,6 +8,8 @@ import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understan
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
 import { LANG_OPTIONS, LangSwitcher } from "./LangSwitcher";
 import { Logo } from "./Logo";
+import { LetterBurst } from "./LetterBurst";
+import { DigiLockerFlow, type DlResult } from "./DigiLocker";
 
 const BARS = 36;
 const YES: Record<Lang, string> = { en: "yes", hi: "हाँ", ta: "ஆம்", od: "ହଁ" };
@@ -37,6 +39,9 @@ export default function VoiceApp() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [mode, setMode] = useState<Mode>("idle");
   const [say, setSay] = useState<Segment[]>([]);
+  // DigiLocker panel: shown once per form, right when it starts (before the first question is spoken)
+  const [dl, setDl] = useState<{ sid: string; say: Segment[] } | null>(null);
+  const dlOffered = useRef(new Set<string>());
   const [segIdx, setSegIdx] = useState(-1);
   const [expect, setExpect] = useState<TurnResult["expect"]>("free");
   const [transcript, setTranscript] = useState("");
@@ -202,6 +207,13 @@ export default function VoiceApp() {
       setSegIdx(0);
       setExpect(r.expect);
       expectRef.current = r.expect;
+      // a form just started: offer to bring the details from DigiLocker before asking anything
+      if (r.snapshot.scheme && r.snapshot.phase === "ask" && r.snapshot.progress.done === 0 && !dlOffered.current.has(r.sessionId)) {
+        dlOffered.current.add(r.sessionId);
+        setMode("idle");
+        setDl({ sid: r.sessionId, say: r.say });
+        return;
+      }
       const finished = await speak(r.say);
       if (finished && r.expect !== "none" && handsFree.current) startRef.current();
       else if (finished) setMode("idle");
@@ -402,7 +414,40 @@ export default function VoiceApp() {
   return (
     <div className={`relative isolate overflow-x-hidden ${screen === "home" ? "flex h-dvh flex-col overflow-hidden" : "min-h-dvh"}`}>
       <Aurora mode={mode} level={level} />
+      <LetterBurst />
       <Confetti fire={screen === "done"} />
+      <AnimatePresence>
+        {dl && (
+          <DigiLockerFlow
+            key={dl.sid}
+            sessionId={dl.sid}
+            lang={lang}
+            fieldLabel={(k, r) => r.snapshot.fields.find((f) => f.key === k)?.label ?? k}
+            onSkip={async () => {
+              // fill by questions: ask the first question now
+              const pending = dl.say;
+              setDl(null);
+              handsFree.current = true;
+              setSay(pending);
+              setSegIdx(0);
+              const finished = await speak(pending);
+              if (finished) startRef.current();
+            }}
+            onDone={async (r: DlResult) => {
+              setDl(null);
+              speaker.current?.addUrls(r.audio);
+              setSnap(r.snapshot);
+              setSay(r.say);
+              setSegIdx(0);
+              setExpect(r.expect);
+              expectRef.current = r.expect;
+              handsFree.current = true;
+              const finished = await speak(r.say);
+              if (finished && r.expect !== "none") startRef.current();
+            }}
+          />
+        )}
+      </AnimatePresence>
       {/* toast: detected language, network trouble, blocked mic */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-16 z-[60] flex justify-center px-4">
         <AnimatePresence>
@@ -448,10 +493,6 @@ export default function VoiceApp() {
               <span className="md:hidden">Call</span>
             </a>
           )}
-          <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold backdrop-blur sm:flex ${sarvam ? "bg-leaf-soft/90 text-leaf" : "bg-indigo-soft/90 text-indigo"}`}>
-            <motion.span className={`h-2 w-2 rounded-full ${sarvam ? "bg-leaf" : "bg-indigo"}`} animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.6, repeat: Infinity }} />
-            {sarvam === null ? "…" : sarvam ? "Sarvam voice" : "Browser voice"}
-          </span>
           <AnimatePresence>
             {(snap?.scheme || say.length > 0) && (
               <motion.button
@@ -551,12 +592,13 @@ export default function VoiceApp() {
               <div className="flex h-10 items-center">
                 {mode === "listening" ? <Waveform levels={levels.slice(-28)} clear={clear} active /> : null}
               </div>
+
               <div className="flex min-h-[2.6em] max-w-2xl items-start justify-center" style={{ fontSize: consulting ? "clamp(1rem, 2.3vh, 1.35rem)" : "clamp(1.1rem, 2.7vh, 1.6rem)" }}>
                 {mode === "thinking" && !transcript ? (
                   <Understanding lang={lang} />
                 ) : (
                   <WordReveal
-                    className="leading-snug font-semibold"
+                    className="leading-snug font-semibold [text-wrap:balance]"
                     text={(mode === "listening" || mode === "thinking") && transcript ? `“${transcript}”` : agentLine || ui("homeHint", lang)}
                   />
                 )}

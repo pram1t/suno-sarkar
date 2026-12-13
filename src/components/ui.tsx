@@ -1,5 +1,5 @@
 "use client";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
 import { useEffect, useRef } from "react";
 import type { FieldView, Snapshot } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
@@ -114,6 +114,75 @@ const MIC_BG: Record<Mode, string> = {
 };
 const BLOB = ["50% 50% 50% 50%", "58% 42% 55% 45% / 45% 55% 45% 55%", "44% 56% 40% 60% / 60% 40% 58% 42%", "50% 50% 50% 50%"];
 
+// ring of sound bars around the mic: gentle breathing when idle, rhythmic when speaking, swells with the voice when listening
+const RING_BARS = 48;
+const RING_SEED = Array.from({ length: RING_BARS }, (_, i) => 0.45 + 0.55 * Math.abs(Math.sin(i * 2.399) * Math.cos(i * 0.7)));
+const RING_COLOR: Record<Mode, string> = { idle: "bg-saffron", listening: "bg-leaf", thinking: "bg-indigo", speaking: "bg-indigo" };
+
+function WaveRing({ mode, react, size, reduce }: { mode: Mode; react: number; size: number; reduce: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  // cursor direction (radians) and closeness (0..1), sprung so the ring leans smoothly toward the pointer
+  const angle = useMotionValue(-Math.PI / 2);
+  const near = useSpring(0, { stiffness: 120, damping: 20 });
+  useEffect(() => {
+    if (reduce) return;
+    const onMove = (e: PointerEvent) => {
+      const box = ref.current?.getBoundingClientRect();
+      if (!box) return;
+      const dx = e.clientX - (box.left + box.width / 2);
+      const dy = e.clientY - (box.top + box.height / 2);
+      angle.set(Math.atan2(dy, dx));
+      near.set(0.35 + 0.65 * Math.max(0, 1 - Math.hypot(dx, dy) / (size * 4)));
+    };
+    const onLeave = () => near.set(0);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, [angle, near, size, reduce]);
+  if (mode === "thinking") return null; // the orbiting conic ring takes over
+  const r = size * 0.42;
+  const len = size * 0.16;
+  const w = Math.max(2.5, size * 0.016);
+  const amp = mode === "idle" ? 0.7 : 1;
+  const dur = mode === "idle" ? 2.2 : mode === "listening" ? 0.9 : 1.1;
+  return (
+    <motion.span
+      ref={ref}
+      className="pointer-events-none absolute inset-0"
+      aria-hidden
+      animate={{ scale: 1 + react * 0.9 }}
+      transition={{ type: "spring", stiffness: 300, damping: 16 }}
+    >
+      {RING_SEED.map((s, i) => (
+        <RingBar key={i} i={i} s={s} angle={angle} near={near} cls={RING_COLOR[mode]} w={w} len={len} r={r} size={size} amp={amp} dur={dur} reduce={reduce} />
+      ))}
+    </motion.span>
+  );
+}
+
+function RingBar({ i, s, angle, near, cls, w, len, r, size, amp, dur, reduce }: { i: number; s: number; angle: MotionValue<number>; near: MotionValue<number>; cls: string; w: number; len: number; r: number; size: number; amp: number; dur: number; reduce: boolean }) {
+  const deg = (i * 360) / RING_BARS;
+  const own = ((deg - 90) * Math.PI) / 180; // bar 0 points up
+  // bars facing the cursor stretch out (up to ~2.4x), the far side stays calm
+  const reach = useTransform(() => 1 + near.get() * 1.4 * Math.max(0, Math.cos(angle.get() - own)) ** 3);
+  return (
+    <span className="absolute inset-0" style={{ transform: `rotate(${deg}deg)` }}>
+      <motion.span className="absolute" style={{ width: w, height: len, left: size / 2 - w / 2, top: size / 2 - r - len, transformOrigin: "50% 100%", scaleY: reach }}>
+        <motion.span
+          className={`absolute inset-0 rounded-full ${cls}`}
+          style={{ transformOrigin: "50% 100%", opacity: 0.8 }}
+          initial={{ scaleY: 0.2 }}
+          animate={reduce ? { scaleY: 0.35 } : { scaleY: [0.18, amp * s, 0.3, amp * s * 0.75, 0.18] }}
+          transition={reduce ? { duration: 0.3 } : { duration: dur + s * 0.6, repeat: Infinity, delay: (i % 12) * 0.07, ease: "easeInOut" }}
+        />
+      </motion.span>
+    </span>
+  );
+}
+
 export function MicButton({ mode, level, onPress, onPressStart, size = 200 }: { mode: Mode; level: number; onPress: () => void; onPressStart?: () => void; size?: number }) {
   const reduce = useReducedMotion();
   const inner = size * 0.78;
@@ -126,6 +195,7 @@ export function MicButton({ mode, level, onPress, onPressStart, size = 200 }: { 
         onPress();
       }}
       aria-label="mic"
+      data-noburst
       className="relative grid place-items-center rounded-full outline-none"
       style={{ width: size, height: size }}
       whileHover={{ scale: 1.04 }}
@@ -139,10 +209,11 @@ export function MicButton({ mode, level, onPress, onPressStart, size = 200 }: { 
             key={`${mode}-${i}`}
             className={`absolute inset-0 rounded-full ${mode === "idle" ? "border-2 border-saffron/60" : "border-2 border-indigo/40"}`}
             initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: [0.8, 1.55], opacity: [0.7, 0] }}
+            animate={{ scale: [0.8, 1.55], opacity: [0.35, 0] }}
             transition={{ duration: 2.6, repeat: Infinity, delay: i * 0.85, ease: "easeOut" }}
           />
         ))}
+      <WaveRing key={mode} mode={mode} react={react} size={size} reduce={!!reduce} />
       {/* listening: audio-reactive glow */}
       {mode === "listening" && (
         <motion.span
@@ -246,7 +317,8 @@ export function FormMirror({ snap, highlight, family = false }: { snap: Snapshot
   if (!snap.scheme) return null;
   const pct = (snap.progress.done / Math.max(1, snap.progress.total)) * 100;
   return (
-    <motion.div layout className={`overflow-hidden rounded-3xl ${glass}`}>
+    // near-opaque glass: the background sun must not glow through the form fields
+    <motion.div layout className={`overflow-hidden rounded-3xl ${glass.replace("bg-white/70", "bg-white/[0.93]")}`}>
       <div className="tricolor h-1.5" />
       <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div>
