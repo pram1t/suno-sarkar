@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Exotel event JSON is loosely shaped; fields are read defensively */
 /**
  * Exotel Voicebot bridge — puts the Suno Sarkar phone line on an Indian number.
  *
