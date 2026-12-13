@@ -233,6 +233,7 @@ class Call {
   captured: Int16Array[] = [];
   preroll: Int16Array[] = [];
   markN = 0;
+  bargeMs = 0;
 
   constructor(private ws: WebSocket) {}
 
@@ -302,6 +303,8 @@ class Call {
     if (!text) return this.listen();
     const t0 = Date.now();
     this.resetVad();
+    this.bargeMs = 0;
+    this.preroll = [];
     const parts = splitSentences(text);
     const jobs = parts.map((p) => tts8k(p, lang).catch(() => Buffer.alloc(0)));
     for (let i = 0; i < jobs.length; i++) {
@@ -341,9 +344,31 @@ class Call {
   }
 
   onMedia(payload: string) {
-    if (this.speaking || this.busy || !this.step) return;
+    if (this.busy || !this.step) return;
     const pcm = toPcm16(Buffer.from(payload, "base64"), this.encoding);
     const frameMs = (pcm.length / RATE) * 1000;
+    if (this.speaking) {
+      // voice barge-in: clear, sustained speech from the caller (well above the line noise and any
+      // echo of our own voice) stops the agent mid-sentence and is captured as the answer — e.g.
+      // "nahi" in the middle of "koi aur form bharna hai?"
+      const lv = rms(pcm);
+      this.preroll.push(pcm);
+      if (this.preroll.length > 15) this.preroll.shift();
+      this.bargeMs = lv > Math.max(1600, this.floor * 5) ? this.bargeMs + frameMs : Math.max(0, this.bargeMs - frameMs / 2);
+      if (this.bargeMs < 320) return;
+      this.send({ event: "clear", stream_sid: this.streamSid });
+      this.markN++; // ignore the echo of the interrupted mark
+      clearTimeout(this.speakTimer);
+      this.speaking = false;
+      this.playEnd = Date.now();
+      this.bargeMs = 0;
+      this.log("✋ barge-in");
+      clearTimeout(this.idleTimer);
+      this.resetVad();
+      this.inSpeech = true;
+      this.captured = [...this.preroll];
+      return;
+    }
     const level = rms(pcm);
     const loud = level > Math.max(700, this.floor * 3);
     if (!this.inSpeech) {

@@ -11,7 +11,7 @@ import { customAlphabet } from "nanoid";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { pick, t, type Lang } from "./i18n";
-import { checkEligibility, nearestScheme } from "./eligibility";
+import { checkEligibility } from "./eligibility";
 import { displayValue, maskDigits, spokenValue } from "./format";
 import { parseAmount,
   SCHEME_FORM_WORDS, cleanText, detectLang, detectYesNo, matchFieldAlias, mentionsAny, normalize, parseDigits,
@@ -215,17 +215,11 @@ function verdict(ctx: Ctx, final: boolean): boolean {
 }
 
 async function offerNearest(ctx: Ctx) {
-  const all = await loadSchemes();
-  const near = nearestScheme(ctx.scheme!, all, ctx.state.values, ctx.lang);
-  if (near) {
-    ctx.state.phase = "suggest_offer";
-    ctx.state.suggestion = near.code;
-    sayL(ctx, t("suggest", ctx.lang, { other: pick(near.name, ctx.lang) }), "question");
-  } else {
-    ctx.state.phase = "another";
-    sayL(ctx, t("noSuggest", ctx.lang));
-    sayL(ctx, t("another", ctx.lang), "question");
-  }
+  // not eligible: say so plainly (the verdict line explains why) — never push a different scheme.
+  // The person decides what they want next.
+  ctx.state.phase = "another";
+  ctx.state.suggestion = null;
+  sayL(ctx, t("helpElse", ctx.lang), "question");
 }
 
 function finishInterview(ctx: Ctx) {

@@ -82,16 +82,17 @@ async function main() {
   const bye = await handleTurn(snap.sessionId, { text: "नहीं" });
   check(bye.snapshot.phase === "closed", "'Koi aur form?' -> no -> closed");
 
-  console.log("\n=== 2. PM-Kisan ineligible -> nearest scheme, shared fields reused ===");
+  console.log("\n=== 2. PM-Kisan ineligible -> honest no, NO other scheme pushed ===");
   const r2 = await convo("test2-" + Date.now(), [
     "किसान सम्मान निधि का फॉर्म भरना है",
     "रमेश कुमार",
     "नहीं", // no land -> ineligible immediately
-    "हाँ", // accept suggestion
   ]);
-  check(r2.snapshot.scheme?.code === "MUDRA", "switched to suggested MUDRA");
-  check(r2.snapshot.fields.find((f) => f.key === "name")?.reused === true, "name reused without re-asking");
-  check(r2.snapshot.currentFieldKey === "age", `next question is age (got ${r2.snapshot.currentFieldKey})`);
+  check(r2.snapshot.phase === "another" && r2.say.some((x) => /योग्य नहीं|नहीं मिल/.test(x.text)), "ineligible: says why, plainly");
+  check(!r2.snapshot.suggestion && !r2.say.some((x) => /मुद्रा|विधवा/.test(x.text)), "ineligible: no other scheme suggested");
+  check(r2.say.some((x) => /और चीज़ में आपकी मदद/.test(x.text)), "ineligible: asks how else it can help");
+  const r2b = await handleTurn(r2.sessionId, { text: "mudra loan ka form bharna hai" });
+  check(r2b.snapshot.scheme?.code === "MUDRA" && r2b.snapshot.fields.find((f) => f.key === "name")?.reused === true, "the person can choose another form themselves; name reused");
 
   console.log("\n=== 3. Unknown scheme, low-confidence repair, Tamil ===");
   const r3 = await convo("test3-" + Date.now(), ["आयुष्मान कार्ड बनवाना है"]);
