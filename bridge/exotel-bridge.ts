@@ -328,7 +328,8 @@ class Call {
     clearTimeout(this.idleTimer);
     if (!this.step || this.closed) return;
     // nothing said or typed for 8 s → the controller's "silence" path (repeat, then goodbye)
-    this.idleTimer = setTimeout(() => this.submit({}), 8000);
+    // the OTP may still be arriving by SMS: give it longer before the silence path
+    this.idleTimer = setTimeout(() => this.submit({}), this.step === "otp" ? 20000 : 8000);
   }
 
   resetVad() {

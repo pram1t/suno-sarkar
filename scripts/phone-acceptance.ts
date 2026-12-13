@@ -10,6 +10,7 @@ import { onIncoming, onTurn, type CallEvent } from "../src/lib/phone/controller"
 
 const phone = "+9199" + String(Date.now()).slice(-8);
 let sid = "";
+let phone2 = "";
 let next = "";
 let passed = 0;
 let failed = 0;
@@ -59,13 +60,17 @@ async function main() {
   r = await say("mujhe apni dukaan ke liye loan chahiye");
   check("shop loan → MUDRA offered", /मुद्रा/.test(r.said), r.said);
   r = await say("haan");
-  check("form start → documents offer (Aadhaar + passbook)", next === "docs_offer" && /आधार/.test(r.said) && /पासबुक/.test(r.said), r.said);
+  check("form start → one question: is Aadhaar linked to the mobile?", next === "link_check" && /आधार/.test(r.said) && /मोबाइल/.test(r.said), r.said);
+  r = await press("1");
+  check("linked → DigiLocker offer naming the documents", next === "docs_offer" && /डिजिलॉकर/.test(r.said) && /पासबुक/.test(r.said), r.said);
 
   r = await press("1");
   const otpSms = await lastSms("otp");
   const code = otpSms?.body.match(/\b\d{6}\b/)?.[0] ?? "";
   check("consent → OTP SMS written to outbox", code.length === 6, String(otpSms?.body));
-  check("caller told to hang up and call back", r.hungUp && /वापस कॉल/.test(r.said), r.said);
+  check("line stays open: say the OTP now or call back", !r.hungUp && next === "otp" && /अभी/.test(r.said), r.said);
+  r = await respond(await onTurn("otp", ev({})));
+  check("silence while waiting for the OTP → 'call me back' + hang up", r.hungUp && /वापस कॉल/.test(r.said), r.said);
   const otpRow = await prisma.otp.findFirst({ where: { phone }, orderBy: { createdAt: "desc" } });
   check("OTP stored only as a hash", !!otpRow && !otpRow.codeHash.includes(code), "");
 
@@ -75,7 +80,8 @@ async function main() {
   r = await press("000000");
   check("wrong OTP → asked again", next === "otp" && /मेल नहीं/.test(r.said), r.said);
   r = await press(code);
-  check("right OTP → documents fetched, fields filled", /5 जानकारियाँ/.test(r.said), r.said);
+  check("right OTP → documents fetched from DigiLocker, fields filled", /डिजिलॉकर/.test(r.said) && /4 जानकारियाँ/.test(r.said), r.said);
+  check("…and says it will check the address is still current", /पता/.test(r.said), r.said);
   check("…and the form continues at the first unanswered question (name)", /नाम/.test(r.said), r.said);
   const docs = await prisma.fetchedDocument.findMany({ where: { session: { deviceId: `tel:${phone}` } } });
   check("only the scheme's documents fetched (aadhaar + bank passbook)", docs.map((d) => d.docType).sort().join() === "aadhaar,bank_passbook", docs.map((d) => d.docType).join());
@@ -83,7 +89,10 @@ async function main() {
 
   r = await say("Ramesh Kumar");
   check("name read back with keypad hint", /Ramesh Kumar/.test(r.said) && /एक/.test(r.said), r.said);
-  await press("1");
+  r = await press("1");
+  check("Aadhaar address read back: still current?", next === "addr_check" && /आधार में आपका पता/.test(r.said), r.said);
+  r = await press("1");
+  check("yes → address kept, form moves on", next === "engine" && /यही पता/.test(r.said) && /काम/.test(r.said), r.said);
   await say("kirana ki dukaan");
   await press("1");
   r = await press("5");
@@ -103,10 +112,26 @@ async function main() {
   r = await say("sab sahi hai");
   const conf = await lastSms("confirmation");
   check("form done: tracking number spoken", /ट्रैकिंग/.test(r.said), r.said);
+  check("documents came from DigiLocker → 'nothing to carry'", /साथ ले जाने की ज़रूरत नहीं/.test(r.said), r.said);
   check("confirmation SMS: tracking + demo application ref + documents + PDF link",
-    !!conf && /SS-MUD-/.test(conf.body) && /JS\/MUDRA\/\d{4}\/\d{6}/.test(conf.body) && /आधार/.test(conf.body) && /\/pdf/.test(conf.body), String(conf?.body));
+    !!conf && /SS-MUD-/.test(conf.body) && /JS\/MUDRA\/\d{4}\/\d{6}/.test(conf.body) && /डिजिलॉकर/.test(conf.body) && /\/pdf/.test(conf.body), String(conf?.body));
   r = await press("2");
   check("no other form → goodbye + hang up", r.hungUp, r.said);
+
+  console.log("Phone line — Aadhaar not linked (manual path)");
+  phone2 = phone.replace(/\d{3}$/, "777");
+  const p1 = phone;
+  (globalThis as { __phone?: string }).__phone = phone2;
+  sid = "CA" + Math.random().toString(16).slice(2);
+  r = await respond(await onIncoming({ ...ev(), phone: phone2 }));
+  const t2 = async (extra: Partial<CallEvent>) => respond(await onTurn(next, { ...ev(extra), phone: phone2 }));
+  await t2({ digits: "1" });
+  await t2({ speech: "mujhe pension chahiye, mere pati nahi rahe" });
+  r = await t2({ speech: "haan" });
+  check("widow pension → Aadhaar-link question", next === "link_check", r.said);
+  r = await t2({ digits: "2" });
+  check("not linked → fill by questions, papers listed at the end", next === "engine" && /सवालों से/.test(r.said) && !/डिजिलॉकर/.test(r.said), r.said);
+  void p1;
 
   console.log(`\n${failed ? "FAILED" : "ALL PASSED"} (${passed} passed, ${failed} failed)`);
   await prisma.$disconnect();

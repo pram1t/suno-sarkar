@@ -22,11 +22,16 @@ import { GATHER_LANG, pl, SAY_LANG, SMS } from "./lines";
 import { issueOtp, verifyOtp } from "./otp";
 import { sendSms, twiml, type Verb } from "./twilio";
 
-type Stage = "new" | "lang" | "engine" | "docs_offer" | "otp_wait" | "otp_entry";
+type Stage = "new" | "lang" | "engine" | "link_check" | "docs_offer" | "otp_wait" | "otp_entry" | "addr_check";
 interface StageData {
   expect?: TurnResult["expect"];
   silences?: number;
-  docsOffered?: boolean;
+  /** session id the DigiLocker offer was made for (per form, not per caller) */
+  docsOffered?: string;
+  /** session id where the caller chose to fill by questions (no DigiLocker) */
+  manualFor?: string;
+  /** address from Aadhaar, waiting to be confirmed as still current when the form reaches it */
+  addrSuggest?: string;
   confirmSent?: string;
 }
 
@@ -141,6 +146,9 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
   const heard = (ev.speech ?? "").trim();
   const digits = (ev.digits ?? "").replace(/[^\d]/g, "");
 
+  // waiting for the OTP and nothing came: they probably need to read the SMS — let them call back
+  if (step === "otp" && !heard && !digits) return hangup(pl("otpCallBack", lang), lang);
+
   // silence handling: repeat, then let them go after three empty turns
   if (!heard && !digits) {
     const silences = (sd(caller).silences ?? 0) + 1;
@@ -160,20 +168,47 @@ export async function onTurn(step: string, ev: CallEvent & { silent?: boolean })
       return beginEngine(caller);
     }
 
+    case "link_check": {
+      // one question decides the path: Aadhaar linked to the mobile → DigiLocker; otherwise by questions
+      const yn = digits === "1" ? "yes" : digits === "2" ? "no" : detectYesNo(heard);
+      if (yn === "yes") {
+        await setStage(caller, "docs_offer");
+        return ask(pl("docsOffer", lang, { docs: await docsFor(caller, lang) }), lang, "docs_offer", { numDigits: 1 });
+      }
+      if (yn === "no") return manualPath(caller);
+      return ask(pl("linkCheck", lang), lang, "link_check", { numDigits: 1 });
+    }
+
     case "docs_offer": {
       // "no, I want to give the OTP" means yes: mentioning the OTP wins over a leading "no"
       const yn = digits === "1" ? "yes" : digits === "2" ? "no" : MENTIONS_OTP.test(heard) ? "yes" : detectYesNo(heard);
       if (yn === "yes") {
         const code = await issueOtp(caller.phone);
         await sendSms(caller.phone, SMS.otp(code, lang), "otp");
+        // keep the line open: say/type it now, or hang up and call back (otp_wait makes the call-back resume)
         await setStage(caller, "otp_wait");
-        return hangup(pl("otpSent", lang), lang);
+        return ask(pl("otpSentStay", lang), lang, "otp", { numDigits: 6, timeout: 15 });
       }
-      if (yn === "no") {
-        await setStage(caller, "engine");
-        return continueCurrent(caller);
-      }
+      if (yn === "no") return manualPath(caller);
       return ask(pl("docsOffer", lang, { docs: await docsFor(caller, lang) }), lang, "docs_offer", { numDigits: 1 });
+    }
+
+    case "addr_check": {
+      // "is the Aadhaar address still where you live?" yes → use it; no → ask the current one + PIN
+      const yn = digits === "1" ? "yes" : digits === "2" ? "no" : detectYesNo(heard);
+      const addr = sd(caller).addrSuggest;
+      if (yn === "yes" && addr && caller.sessionId) {
+        const base = { confidence: 1, lang: null, heardLang: lang, noisy: false } as const;
+        await handleTurn(caller.sessionId, { ...base, text: addr }); // value → read-back phase
+        const r = await handleTurn(caller.sessionId, { ...base, text: "yes" }); // confirmed → next question
+        await setStage(caller, "engine", { addrSuggest: undefined, expect: px(r) });
+        return engineReply(caller, r, ev, pl("addrKept", lang));
+      }
+      if (yn === "no" || !addr) {
+        await setStage(caller, "engine", { addrSuggest: undefined, expect: "value" });
+        return ask(pl("addrNew", lang), lang, "engine");
+      }
+      return ask(pl("addrCheck", lang, { addr }), lang, "addr_check", { numDigits: 1 });
     }
 
     case "otp": {
@@ -203,7 +238,7 @@ async function engineTurn(caller: Caller, ev: CallEvent, heard: string, digits: 
   if (heard && MENTIONS_OTP.test(heard)) {
     const fetched = caller.sessionId ? await prisma.fetchedDocument.count({ where: { sessionId: caller.sessionId } }) : 0;
     if (!fetched) {
-      await setStage(caller, "docs_offer", { docsOffered: true });
+      await setStage(caller, "docs_offer", { docsOffered: caller.sessionId });
       return ask(pl("docsOffer", lang, { docs: await docsFor(caller, lang) }), lang, "docs_offer", { numDigits: 1 });
     }
   }
@@ -220,22 +255,35 @@ async function engineTurn(caller: Caller, ev: CallEvent, heard: string, digits: 
   await setStage(caller, "engine", { expect: px(r) }, { sessionId: r.sessionId });
   await prisma.phoneCall.updateMany({ where: { callSid: ev.callSid }, data: { sessionId: r.sessionId } });
 
-  // a form just started: offer to fetch the papers it needs (once), before the first question
+  // a form just started: one question (is Aadhaar linked to your mobile?) decides DigiLocker vs questions
   const snap = r.snapshot;
-  if (snap.scheme && !sd(caller).docsOffered && snap.phase === "ask" && snap.progress.done === 0) {
-    await setStage(caller, "docs_offer", { docsOffered: true });
+  if (snap.scheme && sd(caller).docsOffered !== snap.sessionId && snap.phase === "ask" && snap.progress.done === 0) {
+    await setStage(caller, "link_check", { docsOffered: snap.sessionId });
     const lead = r.say.filter((s) => s.kind !== "question").map((s) => s.text).join(" ");
-    return ask(`${lead} ${pl("docsOffer", lang, { docs: docList(SCHEME_DOCS[snap.scheme.code] ?? [], lang) })}`.trim(), lang, "docs_offer", { numDigits: 1 });
+    return ask(`${lead} ${pl("linkCheck", lang)}`.trim(), lang, "link_check", { numDigits: 1 });
   }
 
-  let say = withKeypadHint(joinSay(r), px(r), lang);
+  return engineReply(caller, r, ev);
+}
+
+/** Speak an engine result — or, when the form reaches the address and Aadhaar gave one, confirm it instead. */
+async function engineReply(caller: Caller, r: TurnResult, ev: CallEvent, lead = ""): Promise<Response> {
+  const lang = langOf(caller);
+  const snap = r.snapshot;
+  const addr = sd(caller).addrSuggest;
+  if (addr && snap.phase === "ask" && snap.currentFieldKey === "address") {
+    await setStage(caller, "addr_check");
+    const before = r.say.filter((s) => s.kind !== "question").map((s) => s.text).join(" ");
+    return ask([lead, before, pl("addrCheck", lang, { addr })].filter(Boolean).join(" "), lang, "addr_check", { numDigits: 1 });
+  }
+  let say = withKeypadHint([lead, joinSay(r)].filter(Boolean).join(" "), px(r), lang);
   if (snap.trackingId && sd(caller).confirmSent !== snap.trackingId) {
     await sendConfirmation(caller, snap, ev.origin);
     await setStage(caller, "engine", { confirmSent: snap.trackingId });
     // "SMS sent" goes right after the result, before the closing question ("any other form?")
     const last = r.say[r.say.length - 1];
     const body = last?.kind === "question" ? r.say.slice(0, -1) : r.say;
-    say = [...body.map((s) => s.text), pl("smsSent", lang), last?.kind === "question" ? last.text : ""].filter(Boolean).join(" ");
+    say = [lead, ...body.map((s) => s.text), await closingNote(caller, snap), pl("smsSent", lang), last?.kind === "question" ? last.text : ""].filter(Boolean).join(" ");
     if (px(r) !== "none") say = withKeypadHint(say, px(r), lang);
   }
   if (px(r) === "none" || snap.phase === "closed") return hangup(say, lang);
@@ -263,10 +311,34 @@ async function afterConsent(caller: Caller): Promise<Response> {
   const code = snap.scheme?.code ?? "";
   const nameSaid = snap.fields.find((f) => f.key === "name")?.value ?? undefined;
   const { docs, values } = await fetchDocuments(caller.sessionId!, code, caller.phone, nameSaid, lang);
+  // people move: the Aadhaar address is read back and confirmed when the form reaches it, not filled silently
+  const addrSuggest = values.address;
+  delete values.address;
   const r = await prefillFromDocuments(caller.sessionId!, values, "");
   const intro = pl("docsFetched", lang, { docs: docList(docs, lang), n: r.filled.length });
-  await setStage(caller, "engine", { expect: px(r) });
-  return ask(withKeypadHint(`${intro} ${joinSay(r)}`.trim(), px(r), lang), lang, "engine");
+  await setStage(caller, "engine", { expect: px(r), addrSuggest });
+  return engineReply(caller, r, { phone: caller.phone, callSid: "", origin: "" }, intro);
+}
+
+/** Aadhaar not linked, or DigiLocker declined: fill by questions; papers are listed at the end. */
+async function manualPath(caller: Caller): Promise<Response> {
+  await setStage(caller, "engine", { manualFor: caller.sessionId ?? undefined });
+  return continueCurrent(caller, pl("manualPath", langOf(caller)));
+}
+
+/** schemes whose submission needs an in-person step even when documents were fetched */
+const NEEDS_EKYC: Record<string, boolean> = { PM_KISAN: true };
+
+async function docsWereFetched(sessionId: string) {
+  return (await prisma.fetchedDocument.count({ where: { sessionId } })) > 0;
+}
+
+/** what the caller still has to do to submit: nothing to carry (DigiLocker), eKYC only, or papers to the CSC */
+async function closingNote(caller: Caller, snap: Snapshot): Promise<string> {
+  const lang = langOf(caller);
+  const code = snap.scheme?.code ?? "";
+  if (await docsWereFetched(snap.sessionId)) return [pl("endFetched", lang), NEEDS_EKYC[code] ? pl("endEkyc", lang) : ""].filter(Boolean).join(" ");
+  return pl("endManual", lang, { docs: docList(SCHEME_DOCS[code] ?? [], lang) });
 }
 
 // ---------------------------------------------------------------- confirmation SMS
@@ -280,7 +352,9 @@ function appRef(snap: Snapshot): string {
 
 async function sendConfirmation(caller: Caller, snap: Snapshot, origin: string) {
   const lang = langOf(caller);
-  const docs = docList(SCHEME_DOCS[snap.scheme?.code ?? ""] ?? [], lang);
+  const docs = (await docsWereFetched(snap.sessionId))
+    ? { en: "nothing, documents attached from DigiLocker (demo)", hi: "कुछ नहीं, कागज़ डिजिलॉकर से जुड़े (डेमो)", ta: "எதுவும் இல்லை, DigiLocker ஆவணங்கள் இணைக்கப்பட்டன (டெமோ)", od: "କିଛି ନାହିଁ, DigiLocker ରୁ ଯୋଡ଼ା (ଡେମୋ)" }[lang]
+    : docList(SCHEME_DOCS[snap.scheme?.code ?? ""] ?? [], lang);
   const body = SMS.confirmation(
     { scheme: snap.scheme?.name ?? "", tracking: snap.trackingId ?? "", appRef: appRef(snap), docs, link: `${origin}/api/session/${snap.shareToken}/pdf` },
     lang,
