@@ -4,7 +4,7 @@ import type { Segment, Snapshot, TurnResult } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
 import { browserSttAvailable, clearMicPreroll, createSpeaker, deviceId, listen, warmMic, warmMicIfAllowed, type ListenHandle, type Speaker } from "@/lib/client/voice";
 import { AnimatePresence, motion } from "motion/react";
-import { DoneScreen, EligibilityCard, FormMirror, MicButton, Readback, Understanding, Waveform, glass, ui, type Mode } from "./ui";
+import { DoneScreen, EligibilityCard, FormMirror, MicButton, PromptTicker, Readback, Understanding, Waveform, glass, ui, type Mode } from "./ui";
 import { Aurora, Confetti, CountUp, Page, Press, WordReveal } from "./fx";
 import { LANG_OPTIONS, LangSwitcher } from "./LangSwitcher";
 import { Logo } from "./Logo";
@@ -597,10 +597,13 @@ export default function VoiceApp() {
                 {mode === "thinking" && !transcript ? (
                   <Understanding lang={lang} />
                 ) : (
-                  <WordReveal
-                    className="leading-snug font-semibold [text-wrap:balance]"
-                    text={(mode === "listening" || mode === "thinking") && transcript ? `“${transcript}”` : agentLine || ui("homeHint", lang)}
-                  />
+                  (mode === "listening" || mode === "thinking") && transcript ? (
+                    <WordReveal className="leading-snug font-semibold [text-wrap:balance]" text={`“${transcript}”`} />
+                  ) : agentLine ? (
+                    <WordReveal className="leading-snug font-semibold [text-wrap:balance]" text={agentLine} />
+                  ) : (
+                    <PromptTicker lang={lang} />
+                  )
                 )}
               </div>
               {/* consult: the scheme the assistant thinks fits, with a one-tap (or one-word) start */}

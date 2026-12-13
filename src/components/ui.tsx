@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FieldView, Snapshot } from "@/lib/engine/types";
 import type { Lang } from "@/lib/engine/i18n";
 import { CountUp, DrawCheck, Press } from "./fx";
@@ -589,6 +589,52 @@ export function DoneScreen({ snap, onShare, onFamily }: { snap: Snapshot; onShar
         👨‍👩‍👧 {ui("family", lang)}
       </Press>
       <p className="text-center text-base text-muted">✍️ {ui("signNote", lang)}</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ home: rotating example prompts
+
+const EXAMPLES: Record<Lang, string[]> = {
+  en: ["I need a loan for my shop", "How do I get PM-KISAN money?", "My husband passed away. Is there a pension?", "What papers do I need for a loan?", "I want to fill the MUDRA loan form"],
+  hi: ["मुझे दुकान के लिए लोन चाहिए", "पीएम-किसान का पैसा कैसे मिलेगा?", "पति नहीं रहे, क्या पेंशन मिलेगी?", "लोन के लिए कौन से कागज़ चाहिए?", "मुद्रा लोन का फ़ॉर्म भरना है"],
+  ta: ["என் கடைக்குக் கடன் வேண்டும்", "பிஎம்-கிசான் பணம் எப்படிப் பெறுவது?", "கணவர் இறந்துவிட்டார், ஓய்வூதியம் உண்டா?", "கடனுக்கு என்ன ஆவணங்கள் வேண்டும்?", "முத்ரா கடன் படிவம் நிரப்ப வேண்டும்"],
+  od: ["ମୋ ଦୋକାନ ପାଇଁ ଋଣ ଦରକାର", "ପିଏମ-କିଷାନ ଟଙ୍କା କିପରି ମିଳିବ?", "ସ୍ୱାମୀ ନାହାନ୍ତି, ଭତ୍ତା ମିଳିବ କି?", "ଋଣ ପାଇଁ କେଉଁ କାଗଜ ଦରକାର?", "ମୁଦ୍ରା ଋଣ ଫର୍ମ ଭରିବାକୁ ଅଛି"],
+};
+const SAY_LIKE: Record<Lang, string> = { en: "Say something like", hi: "कुछ ऐसे बोलिए", ta: "இப்படிச் சொல்லுங்கள்", od: "ଏପରି କୁହନ୍ତୁ" };
+
+/** "Say something like" + example prompts that slide in, pause, and slide out — one at a time. */
+export function PromptTicker({ lang }: { lang: Lang }) {
+  const reduce = useReducedMotion();
+  const items = EXAMPLES[lang] ?? EXAMPLES.en;
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    const t = setInterval(() => setI((n) => (n + 1) % items.length), 2800);
+    return () => clearInterval(t);
+  }, [lang, items.length]);
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <span className="text-[0.62em] font-semibold tracking-wide text-muted uppercase">{SAY_LIKE[lang]}</span>
+      <div className="relative w-full overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${lang}-${i}`}
+            className="px-6 py-1 text-center leading-snug font-semibold whitespace-nowrap max-sm:whitespace-normal"
+            initial={reduce ? { opacity: 0 } : { x: 120, opacity: 0, filter: "blur(4px)" }}
+            animate={{ x: 0, opacity: 1, filter: "blur(0px)" }}
+            exit={reduce ? { opacity: 0 } : { x: -120, opacity: 0, filter: "blur(4px)" }}
+            transition={{ type: "spring", stiffness: 140, damping: 20 }}
+          >
+            “{items[i]}”
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <div className="flex gap-1.5">
+        {items.map((_, k) => (
+          <motion.span key={k} className="h-1.5 rounded-full bg-saffron" animate={{ width: k === i ? 18 : 6, opacity: k === i ? 1 : 0.3 }} transition={{ duration: 0.3 }} />
+        ))}
+      </div>
     </div>
   );
 }
